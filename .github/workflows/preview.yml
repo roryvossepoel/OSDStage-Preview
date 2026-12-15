@@ -90,6 +90,8 @@ jobs:
           paths = ("index.html", "release-notes.html", "assets/site.js", "assets/site.css",
                    "workspace-preview/index.html", "metadata/builtins.json", "preview-source-revision.txt")
           checks = {path: hashlib.sha256((root / path).read_bytes()).hexdigest() for path in paths}
+          for path in ("assets/site.css", "assets/site.js"):
+              checks[f"{path}?v={checks[path][:16]}"] = checks[path]
           print("site_hashes=" + json.dumps(checks))
           PY
 
