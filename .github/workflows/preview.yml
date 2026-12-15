@@ -25,6 +25,7 @@ jobs:
       contents: read
     outputs:
       source_sha: ${{ steps.version.outputs.sha }}
+      site_hashes: ${{ steps.preview_meta.outputs.site_hashes }}
     steps:
       - name: Checkout reviewed source preview branch
         uses: actions/checkout@v4
@@ -74,12 +75,22 @@ jobs:
         run: node build/test_workspace_browser.cjs
 
       - name: Configure isolated preview artifact
+        id: preview_meta
         run: |
           printf 'preview.osdstage.com\n' > source/dist/site/CNAME
           printf '%s\n' "${{ steps.version.outputs.sha }}" > source/dist/site/preview-source-revision.txt
           test -f source/dist/site/index.html
           test -f source/dist/site/workspace-preview/index.html
           test -f source/dist/site/metadata/builtins.json
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import hashlib, json
+          from pathlib import Path
+          root = Path("source/dist/site")
+          paths = ("index.html", "release-notes.html", "assets/site.js", "assets/site.css",
+                   "workspace-preview/index.html", "metadata/builtins.json", "preview-source-revision.txt")
+          checks = {path: hashlib.sha256((root / path).read_bytes()).hexdigest() for path in paths}
+          print("site_hashes=" + json.dumps(checks))
+          PY
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
@@ -103,28 +114,23 @@ jobs:
 
       - name: Check published preview
         env:
-          SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
+          EXPECTED_HASHES: ${{ needs.build.outputs.site_hashes }}
         run: |
           python3 - <<'PY'
-          import os, time, urllib.request
+          import hashlib, json, os, time, urllib.request
           base = 'https://preview.osdstage.com/'
-          checks = {
-              'index.html': b'data-documentation-link',
-              'release-notes.html': b'release-list',
-              'assets/site.js': b'documentation-menu-grid',
-              'workspace-preview/index.html': b'Deployment Builder',
-              'metadata/builtins.json': b'SchemaVersion',
-              'preview-source-revision.txt': os.environ['SOURCE_SHA'].encode(),
-          }
+          checks = json.loads(os.environ["EXPECTED_HASHES"])
+          if not checks:
+              raise SystemExit("No preview file hashes")
           for attempt in range(1, 7):
               problems = []
-              for path, snippet in checks.items():
+              for path, digest in checks.items():
                   try:
                       request = urllib.request.Request(base + path, headers={'Cache-Control': 'no-cache'})
                       with urllib.request.urlopen(request, timeout=15) as result:
                           body = result.read()
-                      if snippet not in body:
-                          problems.append(path + ': expected content missing')
+                      if hashlib.sha256(body).hexdigest() != digest:
+                          problems.append(path + ': published file differs from tested preview')
                   except Exception as exc:
                       problems.append(path + ': ' + str(exc))
               if not problems:
