@@ -63,6 +63,16 @@ jobs:
           node --check site/catalog/app.js
           for file in site/builders/*.js site/workspace-preview/*.js; do node --check "$file"; done
 
+      - name: Install Chromium test dependencies
+        working-directory: source
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          npx playwright install --with-deps chromium
+
+      - name: Check responsive navigation and workspace in Chromium
+        working-directory: source
+        run: node build/test_workspace_browser.cjs
+
       - name: Configure isolated preview artifact
         run: |
           printf 'preview.osdstage.com\n' > source/dist/site/CNAME
@@ -99,7 +109,9 @@ jobs:
           import os, time, urllib.request
           base = 'https://preview.osdstage.com/'
           checks = {
-              'index.html': b'OSDStage',
+              'index.html': b'data-documentation-link',
+              'release-notes.html': b'release-list',
+              'assets/site.js': b'documentation-menu-grid',
               'workspace-preview/index.html': b'Deployment Builder',
               'metadata/builtins.json': b'SchemaVersion',
               'preview-source-revision.txt': os.environ['SOURCE_SHA'].encode(),
