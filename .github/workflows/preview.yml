@@ -87,10 +87,10 @@ jobs:
           import hashlib, json
           from pathlib import Path
           root = Path("source/dist/site")
-          paths = ("index.html", "release-notes.html", "assets/site.js", "assets/site.css",
+          paths = ("index.html", "release-notes.html", "assets/site.js", "assets/site.css", "assets/home.css",
                    "workspace-preview/index.html", "metadata/builtins.json", "preview-source-revision.txt")
           checks = {path: hashlib.sha256((root / path).read_bytes()).hexdigest() for path in paths}
-          for path in ("assets/site.css", "assets/site.js"):
+          for path in ("assets/site.css", "assets/site.js", "assets/home.css"):
               checks[f"{path}?v={checks[path][:16]}"] = checks[path]
           print("site_hashes=" + json.dumps(checks))
           PY
