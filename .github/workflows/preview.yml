@@ -1,5 +1,5 @@
 name: Publish OSDStage preview
-# Preview revision requested: 67e446ac086eb14428e51120d344fb254206a965
+# Preview revision requested: 764ff065f4eaac47b03983de50ca20f77baba19f
 
 on:
   push:
@@ -43,6 +43,7 @@ jobs:
         run: |
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "Source revision: $(git rev-parse HEAD)"
+          echo "OSDSTAGE_DOCS_REF=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
       - name: Build static site
         working-directory: source
@@ -72,6 +73,11 @@ jobs:
           npm install --no-save --ignore-scripts playwright@1.56.1
           npx playwright install --with-deps chromium
 
+      - name: Verify published PowerShell documentation examples without executing them
+        working-directory: source
+        shell: pwsh
+        run: ./build/Test-DocumentationExamples.ps1
+
       - name: Render fictional offline report with the PowerShell generator
         working-directory: source
         shell: pwsh
@@ -100,7 +106,7 @@ jobs:
           from pathlib import Path
           root = Path("source/dist/site")
           paths = ("index.html", "release-notes.html", "assets/site.js", "assets/site.css", "assets/home.css",
-                   "workspace-preview/index.html", "metadata/builtins.json", "examples/DeliveryReport.html", "preview-source-revision.txt")
+                   "workspace-preview/index.html", "metadata/builtins.json", "examples/DeliveryReport.html", "get-started.html", "guides.html", "faq.html", "preview-source-revision.txt")
           checks = {path: hashlib.sha256((root / path).read_bytes()).hexdigest() for path in paths}
           for path in ("assets/site.css", "assets/site.js", "assets/home.css"):
               checks[f"{path}?v={checks[path][:16]}"] = checks[path]
