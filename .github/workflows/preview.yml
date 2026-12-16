@@ -1,5 +1,5 @@
 name: Publish OSDStage preview
-# Preview revision requested: 951c7a9d465922f8ac11bf56cb0bd250cf0e13d9
+# Preview revision requested: 67e446ac086eb14428e51120d344fb254206a965
 
 on:
   push:
@@ -72,6 +72,17 @@ jobs:
           npm install --no-save --ignore-scripts playwright@1.56.1
           npx playwright install --with-deps chromium
 
+      - name: Render fictional offline report with the PowerShell generator
+        working-directory: source
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          . ./Runtime/OSDStageDeliveryReport.ps1
+          $report = Get-Content ./site/examples/DeliveryReport.json -Raw | ConvertFrom-Json
+          if ($report.SampleData -ne $true) { throw 'Refusing to render non-fictional fixture.' }
+          $path = Join-Path $env:RUNNER_TEMP 'OSDStage-FictionalReport.html'
+          ConvertTo-OSDStageReportHtml -Report $report | Set-Content -LiteralPath $path -Encoding UTF8
+          "OSDSTAGE_REPORT_GENERATED=$path" | Out-File -LiteralPath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Check responsive navigation and workspace in Chromium
         working-directory: source
         run: node build/test_workspace_browser.cjs
@@ -89,7 +100,7 @@ jobs:
           from pathlib import Path
           root = Path("source/dist/site")
           paths = ("index.html", "release-notes.html", "assets/site.js", "assets/site.css", "assets/home.css",
-                   "workspace-preview/index.html", "metadata/builtins.json", "preview-source-revision.txt")
+                   "workspace-preview/index.html", "metadata/builtins.json", "examples/DeliveryReport.html", "preview-source-revision.txt")
           checks = {path: hashlib.sha256((root / path).read_bytes()).hexdigest() for path in paths}
           for path in ("assets/site.css", "assets/site.js", "assets/home.css"):
               checks[f"{path}?v={checks[path][:16]}"] = checks[path]
