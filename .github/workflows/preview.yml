@@ -1,5 +1,5 @@
 name: Publish OSDStage preview
-# Preview revision requested: bf9036276d5d44637ee72c0e5519906465337bfd
+# Preview revision requested: 44d0441828a557ad61abdb10f3b740562d36c0f8
 
 on:
   push:
@@ -108,7 +108,8 @@ jobs:
           paths = ("index.html", "release-notes.html", "assets/site.js", "assets/site.css", "assets/home.css",
                    "workspace-preview/index.html", "workspace-preview/workspace.js", "workspace-preview/workspace.css",
                    "workspace-preview/workspace-code.js", "builders/core.js", "builders/components.js",
-                   "builders/component-ui.js", "builders/project-model.js", "metadata/builtins.json", "examples/DeliveryReport.html", "get-started.html", "guides.html", "faq.html", "preview-source-revision.txt")
+                   "builders/component-ui.js", "builders/app-options-ui.js", "workspace-preview/base-preview.js",
+                   "report.html", "examples/DeliveryReport.json", "builders/project-model.js", "metadata/builtins.json", "examples/DeliveryReport.html", "get-started.html", "guides.html", "faq.html", "preview-source-revision.txt")
           checks = {path: hashlib.sha256((root / path).read_bytes()).hexdigest() for path in paths}
           for path in ("assets/site.css", "assets/site.js", "assets/home.css"):
               checks[f"{path}?v={checks[path][:16]}"] = checks[path]
