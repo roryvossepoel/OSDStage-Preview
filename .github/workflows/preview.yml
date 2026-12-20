@@ -1,5 +1,5 @@
 name: Publish OSDStage preview
-# Preview revision requested: 14af1fa60b36b78c54decf1349c2ec88e6f5eac6
+# Preview revision requested: 47effe28025692d3b93b4426feb23b2110fdcd73
 
 on:
   push:
