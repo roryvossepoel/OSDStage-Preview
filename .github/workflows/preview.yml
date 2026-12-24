@@ -65,7 +65,7 @@ jobs:
         run: |
           node --check site/assets/site.js
           node --check site/catalog/app.js
-          for file in site/builders/*.js site/workspace-preview/*.js; do node --check "$file"; done
+          for file in site/builders/*.js site/builder/*.js; do node --check "$file"; done
 
       - name: Install Chromium test dependencies
         working-directory: source
@@ -99,16 +99,16 @@ jobs:
           printf 'preview.osdstage.com\n' > source/dist/site/CNAME
           printf '%s\n' "${{ steps.version.outputs.sha }}" > source/dist/site/preview-source-revision.txt
           test -f source/dist/site/index.html
-          test -f source/dist/site/workspace-preview/index.html
+          test -f source/dist/site/builder/index.html
           test -f source/dist/site/metadata/builtins.json
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import hashlib, json
           from pathlib import Path
           root = Path("source/dist/site")
           paths = ("index.html", "release-notes.html", "assets/site.js", "assets/site.css", "assets/home.css",
-                   "workspace-preview/index.html", "workspace-preview/workspace.js", "workspace-preview/workspace.css",
-                   "workspace-preview/workspace-code.js", "builders/core.js", "builders/components.js",
-                   "builders/component-ui.js", "builders/app-options-ui.js", "workspace-preview/base-preview.js",
+                   "workspace-preview/index.html", "builder/index.html", "builder/workspace.js", "builder/workspace.css",
+                   "builder/workspace-code.js", "builders/core.js", "builders/components.js",
+                   "builders/component-ui.js", "builders/app-options-ui.js", "builder/base-preview.js",
                    "report.html", "examples/DeliveryReport.json", "builders/project-model.js", "metadata/builtins.json", "examples/DeliveryReport.html", "get-started.html", "guides.html", "faq.html", "preview-source-revision.txt")
           checks = {path: hashlib.sha256((root / path).read_bytes()).hexdigest() for path in paths}
           for path in ("assets/site.css", "assets/site.js", "assets/home.css"):
