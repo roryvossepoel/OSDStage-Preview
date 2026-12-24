@@ -1,13 +1,13 @@
 # OSDStage Preview
 
-This repository publishes the isolated website preview at **https://preview.osdstage.com/**.
+[preview.osdstage.com](https://preview.osdstage.com/) mirrors the website built from [OSDStage main](https://github.com/roryvossepoel/OSDStage/tree/main). The site uses the same page titles, documentation links and assets as [osdstage.com](https://osdstage.com/).
 
-The source of truth is [`roryvossepoel/OSDStage`](https://github.com/roryvossepoel/OSDStage), branch [`preview/platform-navigation`](https://github.com/roryvossepoel/OSDStage/tree/preview/platform-navigation), reviewed in [PR #251](https://github.com/roryvossepoel/OSDStage/pull/251).
+Work on [preview/platform-navigation](https://github.com/roryvossepoel/OSDStage/tree/preview/platform-navigation) stays on that branch. Pushing changes there does not update either website.
 
-Only generated website files are published here. The production branch and PowerShell module are unaffected. Generated content must not be edited here; update the source preview branch instead.
+## How the mirror works
 
-## Publishing
+The [Publish OSDStage preview](.github/workflows/preview.yml) workflow checks out the latest commit on OSDStage main, runs `build/build_pages.py` with `OSDSTAGE_DOCS_REF=main` and tests the result. It deploys to this repository's GitHub Pages environment and verifies the published files. The [source revision](https://preview.osdstage.com/preview-source-revision.txt) identifies the commit used for the last preview deployment.
 
-The `Sync preview website` GitHub Actions workflow runs when triggered manually or on a schedule. It downloads the exact source-branch commit, builds with `build/build_pages.py`, runs static/unit checks, then publishes `dist/site` through GitHub Pages.
+The workflow runs on a schedule, on manual dispatch and when the workflow file changes on this repository's main branch. The preview domain can lag behind production until the next successful run. Website content is maintained in the OSDStage source repository.
 
-GitHub Pages source should be configured as **GitHub Actions** and its custom domain set to **preview.osdstage.com**. CNAME DNS should point to `roryvossepoel.github.io`.
+GitHub Pages uses **GitHub Actions** and the custom domain **preview.osdstage.com**. The CNAME record points to `roryvossepoel.github.io`.
