@@ -1,5 +1,5 @@
 name: Publish OSDStage preview
-# Preview revision requested: 6f4fb8809eb46cf24177652a0973b82568a581c0
+# Mirror the production site. Unreleased Builder work stays on its source branch.
 
 on:
   push:
@@ -8,7 +8,7 @@ on:
       - '.github/workflows/preview.yml'
   workflow_dispatch:
   schedule:
-    # Poll the reviewed OSDStage preview branch for changes.
+    # Follow the published OSDStage source on main.
     - cron: '17,47 * * * *'
 
 permissions:
@@ -29,11 +29,11 @@ jobs:
       pages_artifact: github-pages-${{ github.run_attempt }}
       site_hashes: ${{ steps.preview_meta.outputs.site_hashes }}
     steps:
-      - name: Checkout reviewed source preview branch
+      - name: Check out the OSDStage production source
         uses: actions/checkout@v4
         with:
           repository: roryvossepoel/OSDStage
-          ref: preview/platform-navigation
+          ref: main
           path: source
           persist-credentials: false
 
@@ -43,7 +43,7 @@ jobs:
         run: |
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "Source revision: $(git rev-parse HEAD)"
-          echo "OSDSTAGE_DOCS_REF=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          echo "OSDSTAGE_DOCS_REF=main" >> "$GITHUB_ENV"
 
       - name: Build static site
         working-directory: source
@@ -117,10 +117,11 @@ jobs:
           PY
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@v5
         with:
           name: github-pages-${{ github.run_attempt }}
           path: source/dist/site
+          include-hidden-files: true
 
   deploy:
     name: Deploy preview to GitHub Pages
