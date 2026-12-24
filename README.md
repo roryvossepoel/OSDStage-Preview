@@ -1,13 +1,38 @@
 # OSDStage Preview
 
-[preview.osdstage.com](https://preview.osdstage.com/) mirrors the website built from [OSDStage main](https://github.com/roryvossepoel/OSDStage/tree/main). The site uses the same page titles, documentation links and assets as [osdstage.com](https://osdstage.com/).
+Develop and review the website and Builder here. The `main` branch of this repository publishes to [preview.osdstage.com](https://preview.osdstage.com/). The [OSDStage repository](https://github.com/roryvossepoel/OSDStage) publishes [osdstage.com](https://osdstage.com/) separately.
 
-Work on [preview/platform-navigation](https://github.com/roryvossepoel/OSDStage/tree/preview/platform-navigation) stays on that branch. Pushing changes there does not update either website.
+## Preview a website change
 
-## How the mirror works
+1. Edit [site/](site/) and update the website checks in [build/](build/) as needed.
+2. Push to `main` to build, test and deploy the preview. Pull requests run the same checks and provide an artifact for review. Only `main` can deploy.
+3. Check the [workflow run](https://github.com/roryvossepoel/OSDStage-Preview/actions/workflows/preview.yml) and review the [live Builder](https://preview.osdstage.com/builder/). The [deployed revision](https://preview.osdstage.com/preview-source-revision.txt) identifies the exact commit in this repository.
 
-The [Publish OSDStage preview](.github/workflows/preview.yml) workflow checks out the latest commit on OSDStage main, runs `build/build_pages.py` with `OSDSTAGE_DOCS_REF=main` and tests the result. It deploys to this repository's GitHub Pages environment and verifies the published files. The [source revision](https://preview.osdstage.com/preview-source-revision.txt) identifies the commit used for the last preview deployment.
+The [preview workflow](.github/workflows/preview.yml) uses this repository's website files, build script and tests. It reads a pinned OSDStage revision for the module version, catalog metadata, icons and validation inputs. Update the checkout `ref` for `roryvossepoel/OSDStage` when testing a new set of module inputs. Links to the public guides and examples use OSDStage `main`.
 
-The workflow runs on a schedule, on manual dispatch and when the workflow file changes on this repository's main branch. The preview domain can lag behind production until the next successful run. Website content is maintained in the OSDStage source repository.
+Preview has its own GitHub Pages environment and domain. There is no scheduled sync. Changes in either repository stay on its own website until explicitly transferred.
 
-GitHub Pages uses **GitHub Actions** and the custom domain **preview.osdstage.com**. The CNAME record points to `roryvossepoel.github.io`.
+## Publish approved changes
+
+After approval, start a short-lived branch from the latest `OSDStage/main`. Compare the approved preview commit with the last preview commit synchronized with production. Apply only the reviewed changes in `site/` and the relevant website build and test files in `build/`. Check additions, edits and deletions against any changes already made in production.
+
+Open a pull request in [OSDStage](https://github.com/roryvossepoel/OSDStage/pulls) and include the approved preview revision. Keep the preview workflow, domain settings, generated output and module files out of the transfer. Review CI and the website artifact before merging. Verify the live production result and record which preview commit was published.
+
+## Build a local copy
+
+With a full checkout of OSDStage next to this repository, run the following in Bash from the preview root. Use the same OSDStage revision as the workflow.
+
+```bash
+module_ref=$(awk '/^          ref: / {print $2}' .github/workflows/preview.yml)
+work=$(mktemp -d)
+cp -R site build LICENSE "$work/"
+git -C ../OSDStage archive "$module_ref" OSDStage.psd1 CHANGELOG.md metadata Public \
+  Runtime/OSDStageDeliveryReport.ps1 Examples docs build/Test-DocumentationExamples.ps1 \
+  | tar -xf - -C "$work"
+cd "$work"
+python3 build/build_pages.py
+python3 -m unittest discover -s build -p test_pages.py -v
+python3 -m http.server 8000 --directory dist/site
+```
+
+Open [localhost:8000](http://localhost:8000/). The workflow lists the additional Node.js, PowerShell and Chromium checks.

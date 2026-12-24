@@ -1,0 +1,177 @@
+/* Builder overview: use the shared site shell; keep this page's existing width. */
+.builders-home{max-width:1200px;padding:48px 36px 24px}
+.builders-intro{padding:0;margin-bottom:30px}
+.builders-kicker{display:flex;align-items:center;gap:16px;margin-bottom:18px}.builders-kicker .eyebrow{margin:0}
+.builders-preview{padding:3px 7px;border:1px solid var(--edge);border-radius:5px;background:var(--paper);color:var(--soft);font-size:.6rem;letter-spacing:.07em;white-space:nowrap}
+.builders-intro h1{font-size:clamp(2rem,3.3vw,2.8rem);font-weight:750;line-height:1.15}
+.builders-intro>p{max-width:740px;margin:16px 0 0;font-size:1rem;line-height:1.7}
+.builder-foundation{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:22px;padding:24px;border:1px solid #cfe4d7;border-radius:12px;background:linear-gradient(120deg,#f0f8f2,#f5faf9)}
+.builder-step{display:grid;place-items:center;width:42px;height:42px;border-radius:10px;background:#146b5a;color:#fff;font-size:.85rem;font-weight:750;flex-shrink:0}
+.builder-foundation>.builder-step{align-self:start}
+.builder-foundation h2,.builder-section-intro h2{font-size:1.5rem;font-weight:700;margin:2px 0 8px}
+.builder-foundation-copy>p:last-child{max-width:620px;margin:0;font-size:.9rem;line-height:1.65}
+.builder-start{display:inline-flex;align-items:center;justify-content:center;gap:16px;padding:10px 15px;border-radius:7px;color:#fff;font-size:.85rem;font-weight:650;white-space:nowrap;transition:background .15s}
+.builder-start:hover{text-decoration:none}
+.builder-components{margin-top:38px;padding-top:8px}
+.builder-section-intro{display:flex;align-items:flex-start;gap:22px;margin-bottom:26px;padding-inline:25px}
+.builder-section-intro p{margin:0;font-size:.9rem;line-height:1.65}
+.builder-component-groups{margin-inline:89px 25px}
+.builder-group{margin-top:32px}
+.builder-group-title{margin:0 0 8px;font-size:1.12rem;font-weight:650;letter-spacing:-.02em;color:var(--ink)}
+.builder-group-description{margin:0 0 18px;font-size:.9rem;line-height:1.65}
+.builder-workloads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto 1fr;column-gap:16px}
+.builder-workloads .builder-group{display:grid;grid-template-rows:subgrid;grid-row:span 3}
+.builder-workloads .builder-group{margin-top:0}
+.builder-component-groups> .builder-group{padding-top:32px;border-top:1px solid var(--edge)}
+.builder-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.builder-card{display:grid;grid-template-columns:44px minmax(0,1fr) 15px;gap:12px;align-items:start;padding:19px 17px;background:var(--paper);border:1px solid var(--edge);border-radius:9px;color:var(--ink);transition:border-color .15s,box-shadow .15s}
+.builder-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:10px;background:var(--wash);color:#317d6d}
+.builder-icon img{display:block;width:28px;height:28px;object-fit:contain}
+.builder-icon svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.builder-card h3{margin:0;font-size:.95rem;line-height:1.4;letter-spacing:-.02em;font-weight:650}
+.builder-card p{margin:7px 0 0;font-size:.8rem;line-height:1.65}
+.builder-arrow{width:15px;height:15px;margin-top:4px;fill:none;stroke:var(--accent);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+.builder-card:hover{border-color:var(--accent);box-shadow:0 3px 12px #17394b0a;text-decoration:none}
+.builder-card:hover h3{color:var(--accent)}
+.builder-card:hover .builder-arrow{transform:translateX(2px)}
+.builder-card:focus-visible,.builder-start:focus-visible{outline:3px solid var(--accent);outline-offset:4px;text-decoration:none}
+html[data-theme="dark"] .builder-icon img{filter:brightness(1.25)}
+@media(prefers-color-scheme:dark){html:not([data-theme]) .builder-icon img{filter:brightness(1.25)}}
+@media(max-width:950px){.builder-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.builder-foundation{grid-template-columns:42px minmax(0,1fr)}.builder-start{grid-column:2;justify-self:start}}
+@media(max-width:600px){.builders-home{padding:32px 20px 16px}.builders-kicker{gap:10px;flex-wrap:wrap}.builders-intro>p{font-size:.95rem}.builder-foundation{padding:20px;gap:14px;grid-template-columns:36px minmax(0,1fr)}.builder-step{width:36px;height:36px;border-radius:8px;font-size:.8rem}.builder-foundation h2,.builder-section-intro h2{font-size:1.3rem}.builder-foundation-copy>p:last-child{font-size:.85rem}.builder-components{margin-top:32px}.builder-section-intro{gap:14px;padding-inline:21px}.builder-component-groups{margin-inline:71px 21px}.builder-grid,.builder-workloads{grid-template-columns:minmax(0,1fr)}.builder-workloads{row-gap:0}.builder-workloads .builder-group+.builder-group{margin-top:24px}.builder-card{padding:14px;grid-template-columns:32px minmax(0,1fr) 12px;gap:10px}.builder-icon{width:32px;height:32px;border-radius:8px}.builder-icon img,.builder-icon svg{width:24px;height:24px}.builder-group{margin-top:24px}}
+@media(prefers-reduced-motion:reduce){.builder-card,.builder-arrow,.builder-start{transition:none}.builder-card:hover .builder-arrow{transform:none}}
+
+html[data-theme="dark"] .builder-foundation{background:linear-gradient(120deg,#173027,#162a2b);border-color:#315246}
+@media(prefers-color-scheme:dark){html:not([data-theme]) .builder-foundation{background:linear-gradient(120deg,#173027,#162a2b);border-color:#315246}}
+
+.office-configuration {
+  display: grid;
+  gap: 1.25rem;
+}
+.office-configuration .office-group {
+  min-inline-size: 0;
+  margin: 0;
+  padding: .6rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--edge);
+}
+.office-configuration legend {
+  padding: 0 .65rem 0 0;
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.builder-dialog .office-configuration .field {
+  margin: 0;
+}
+.office-configuration .office-group > .field + .field,
+.office-configuration .office-group > :is(.field, .fields) + p,
+.office-configuration .office-group > .fields + .field,
+.office-configuration .office-group > :is(.field, .fields) + .office-choice-grid {
+  margin-top: .75rem;
+}
+.office-configuration .fields {
+  margin: 0;
+}
+.office-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .3rem .6rem;
+}
+.office-option {
+  display: flex;
+  align-items: flex-start;
+  gap: .55rem;
+  min-height: 2.75rem;
+  padding: .6rem .5rem;
+  border-radius: 6px;
+  line-height: 1.4;
+  color: var(--ink);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.office-option:hover {
+  background: var(--wash);
+}
+.office-option input {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin: .17rem 0 0;
+  accent-color: var(--accent);
+}
+.office-option small {
+  display: block;
+  margin-top: .2rem;
+  color: var(--soft);
+  font-size: .875rem;
+}
+.office-advanced {
+  margin: .4rem 0 0;
+  padding: .4rem 0;
+  border: 0;
+}
+.office-advanced summary {
+  color: var(--accent);
+  min-height: 2.75rem;
+  padding: .6rem .5rem;
+  font-size: 1rem;
+}
+.office-advanced[open] summary {
+  margin-bottom: .3rem;
+}
+.office-switches {
+  display: grid;
+  gap: .25rem;
+}
+.office-configuration :is(.fields, .field) + .office-switches,
+.office-configuration .office-switches + .field,
+.office-configuration .office-choice-grid + .field,
+.office-configuration .office-language-picker + .field {
+  margin-top: .65rem;
+}
+.office-language-picker {
+  margin-top: .75rem;
+  padding: .65rem;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+}
+.office-language-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .25rem .5rem;
+  margin-bottom: .5rem;
+}
+.office-language-picker input[type="search"] {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .5rem .65rem;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.office-language-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .12rem .45rem;
+  max-height: 13.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-top: .4rem;
+  padding: .3rem;
+}
+.office-language-list .office-option {
+  min-height: 0;
+}
+.office-language-list .office-option:has(input:checked) {
+  background: var(--wash);
+}
+@media (min-width: 39rem) {
+  .office-choice-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 33rem) {
+  .office-language-list { grid-template-columns: minmax(0, 1fr); }
+}

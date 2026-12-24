@@ -1,49 +1,50 @@
 name: Publish OSDStage preview
-# Mirror the production site. Unreleased Builder work stays on its source branch.
 
 on:
   push:
     branches: [main]
-    paths:
-      - '.github/workflows/preview.yml'
+  pull_request:
   workflow_dispatch:
-  schedule:
-    # Follow the published OSDStage source on main.
-    - cron: '17,47 * * * *'
 
 permissions:
   contents: read
 
 concurrency:
-  group: osdstage-website-preview
+  group: osdstage-website-preview-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
     name: Build and verify preview
     runs-on: ubuntu-24.04
-    permissions:
-      contents: read
+    env:
+      OSDSTAGE_DOCS_REF: main
     outputs:
-      source_sha: ${{ steps.version.outputs.sha }}
       pages_artifact: github-pages-${{ github.run_attempt }}
       site_hashes: ${{ steps.preview_meta.outputs.site_hashes }}
     steps:
-      - name: Check out the OSDStage production source
-        uses: actions/checkout@v4
+      - name: Check out this preview revision
+        uses: actions/checkout@v7
         with:
-          repository: roryvossepoel/OSDStage
-          ref: main
           path: source
           persist-credentials: false
 
-      - name: Record source commit
-        id: version
-        working-directory: source
+      - name: Read the reviewed OSDStage module inputs
+        uses: actions/checkout@v7
+        with:
+          repository: roryvossepoel/OSDStage
+          ref: 416b4ee2477708f6eec3149dd3564e37d76f315c
+          path: module
+          persist-credentials: false
+
+      - name: Add module metadata and validation inputs
+        shell: bash
         run: |
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          echo "Source revision: $(git rev-parse HEAD)"
-          echo "OSDSTAGE_DOCS_REF=main" >> "$GITHUB_ENV"
+          echo "Preview revision $(git -C source rev-parse HEAD)"
+          echo "OSDStage revision $(git -C module rev-parse HEAD)"
+          git -C module archive HEAD OSDStage.psd1 CHANGELOG.md metadata Public \
+            Runtime/OSDStageDeliveryReport.ps1 Examples docs build/Test-DocumentationExamples.ps1 \
+            | tar -xf - -C source
 
       - name: Build static site
         working-directory: source
@@ -59,6 +60,22 @@ jobs:
           node build/test_catalog.cjs
           node build/test_builders.cjs
           node --test build/test_workspace.cjs build/test_workspace_code.cjs
+
+      - name: Parse generated PowerShell scripts without executing them
+        working-directory: source
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem dist/workspace-code-tests/*.ps1)
+          $expected = @(
+              'combined-preview.ps1', 'long.ps1', 'mixed.ps1', 'module-compatibility.ps1',
+              'office.ps1', 'personalization.ps1', 'wifi.ps1'
+          )
+          if (Compare-Object @($files.Name | Sort-Object) @($expected | Sort-Object)) { throw 'Generated script fixtures do not match the expected coverage.' }
+          foreach ($file in $files) {
+              $tokens = $null; $errors = $null
+              $null = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors)
+              if ($errors) { throw ($file.Name + ': ' + ($errors.Message -join '; ')) }
+          }
 
       - name: Check JavaScript syntax
         working-directory: source
@@ -89,34 +106,46 @@ jobs:
           $path = Join-Path $env:RUNNER_TEMP 'OSDStage-FictionalReport.html'
           ConvertTo-OSDStageReportHtml -Report $report | Set-Content -LiteralPath $path -Encoding UTF8
           "OSDSTAGE_REPORT_GENERATED=$path" | Out-File -LiteralPath $env:GITHUB_ENV -Encoding utf8 -Append
+
       - name: Check responsive navigation and workspace in Chromium
         working-directory: source
         run: node build/test_workspace_browser.cjs
 
+      - name: Check image selection and consent in Chromium
+        working-directory: source
+        run: node build/test_personalization_browser.cjs
+
+      - name: Upload review artifact
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: OSDStage-Preview-Website
+          path: source/dist/site
+          include-hidden-files: true
+
       - name: Configure isolated preview artifact
         id: preview_meta
+        if: github.repository == 'roryvossepoel/OSDStage-Preview' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
           printf 'preview.osdstage.com\n' > source/dist/site/CNAME
-          printf '%s\n' "${{ steps.version.outputs.sha }}" > source/dist/site/preview-source-revision.txt
+          git -C source rev-parse HEAD > source/dist/site/preview-source-revision.txt
           test -f source/dist/site/index.html
           test -f source/dist/site/builder/index.html
           test -f source/dist/site/metadata/builtins.json
-          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          python3 - <<'PYTHON' >> "$GITHUB_OUTPUT"
           import hashlib, json
           from pathlib import Path
-          root = Path("source/dist/site")
-          paths = ("index.html", "release-notes.html", "assets/site.js", "assets/site.css", "assets/home.css",
-                   "workspace-preview/index.html", "builder/index.html", "builder/workspace.js", "builder/workspace.css",
-                   "builder/workspace-code.js", "builders/core.js", "builders/components.js",
-                   "builders/component-ui.js", "builders/app-options-ui.js", "builder/base-preview.js",
-                   "report.html", "examples/DeliveryReport.json", "builders/project-model.js", "metadata/builtins.json", "examples/DeliveryReport.html", "get-started.html", "guides.html", "faq.html", "preview-source-revision.txt")
-          checks = {path: hashlib.sha256((root / path).read_bytes()).hexdigest() for path in paths}
-          for path in ("assets/site.css", "assets/site.js", "assets/home.css"):
-              checks[f"{path}?v={checks[path][:16]}"] = checks[path]
-          print("site_hashes=" + json.dumps(checks))
-          PY
+          from urllib.parse import quote
+          root = Path('source/dist/site')
+          checks = {quote(p.relative_to(root).as_posix()): hashlib.sha256(p.read_bytes()).hexdigest()
+                    for p in sorted(root.rglob('*')) if p.is_file() and p.name not in ('.nojekyll', 'CNAME')}
+          for path in ('assets/site.css', 'assets/site.js', 'assets/home.css', 'assets/report.css'):
+              checks[f'{path}?v={checks[path][:16]}'] = checks[path]
+          print('site_hashes=' + json.dumps(checks))
+          PYTHON
 
       - name: Upload Pages artifact
+        if: github.repository == 'roryvossepoel/OSDStage-Preview' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v5
         with:
           name: github-pages-${{ github.run_attempt }}
@@ -125,6 +154,7 @@ jobs:
 
   deploy:
     name: Deploy preview to GitHub Pages
+    if: github.repository == 'roryvossepoel/OSDStage-Preview' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -136,36 +166,51 @@ jobs:
     steps:
       - name: Deploy website
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
         with:
           artifact_name: ${{ needs.build.outputs.pages_artifact }}
 
-      - name: Check published preview
+      - name: Verify published preview and assets
         env:
-          EXPECTED_HASHES: ${{ needs.build.outputs.site_hashes }}
+          EXPECTED_FILES: ${{ needs.build.outputs.site_hashes }}
         run: |
           python3 - <<'PY'
-          import hashlib, json, os, time, urllib.request
+          import concurrent.futures, hashlib, json, os, time, urllib.request
+          from urllib.parse import urlsplit
+          expected = json.loads(os.environ['EXPECTED_FILES'])
+          if not expected:
+              raise SystemExit('No expected website files')
           base = 'https://preview.osdstage.com/'
-          checks = json.loads(os.environ["EXPECTED_HASHES"])
-          if not checks:
-              raise SystemExit("No preview file hashes")
+          def check(item):
+              path, digest = item
+              public_path = path[:-len('index.html')] if path.endswith('/index.html') or path == 'index.html' else path
+              url = base + public_path
+              try:
+                  request = urllib.request.Request(url, headers={
+                      'Cache-Control': 'no-cache', 'User-Agent': 'OSDStage-Pages-Verification/1.0'})
+                  with urllib.request.urlopen(request, timeout=15) as response:
+                      data = response.read()
+                      content_type = response.headers.get_content_type()
+                  suffix = urlsplit(path).path.rsplit('.', 1)[-1]
+                  valid_types = {'css': ('text/css',), 'js': ('application/javascript', 'text/javascript', 'application/x-javascript'),
+                                 'html': ('text/html',), 'json': ('application/json', 'text/json')}
+                  if suffix in valid_types and content_type not in valid_types[suffix]:
+                      return (path, f'Unexpected Content-Type: {content_type}')
+                  if hashlib.sha256(data).hexdigest() != digest:
+                      return (path, 'Published content differs from the tested build')
+              except Exception as error:
+                  return (path, str(error))
+              return None
           for attempt in range(1, 7):
-              problems = []
-              for path, digest in checks.items():
-                  try:
-                      request = urllib.request.Request(base + path, headers={'Cache-Control': 'no-cache'})
-                      with urllib.request.urlopen(request, timeout=15) as result:
-                          body = result.read()
-                      if hashlib.sha256(body).hexdigest() != digest:
-                          problems.append(path + ': published file differs from tested preview')
-                  except Exception as exc:
-                      problems.append(path + ': ' + str(exc))
-              if not problems:
-                  print('Verified preview website at ' + base)
+              with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+                  failures = [r for r in pool.map(check, expected.items()) if r]
+              if not failures:
+                  print(f'Verified {len(expected)} live files against the tested build.')
                   break
+              print(f'Attempt {attempt}: {len(failures)} files not verified', flush=True)
+              for path, error in failures:
+                  print(f'{path}: {error}', flush=True)
               if attempt == 6:
-                  raise SystemExit('Preview verification failed: ' + '; '.join(problems))
-              print('Preview not ready on attempt', attempt, '; '.join(problems))
+                  raise SystemExit('Live website verification failed')
               time.sleep(15)
           PY

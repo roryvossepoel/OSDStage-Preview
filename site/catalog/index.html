@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Browse OSDStage apps and configuration, or add packages from your own repository.">
+  <title>Catalog · OSDStage</title>
+  <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/catalog-ui.css">
+<link rel="icon" href="../favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" href="../assets/mark.svg" type="image/svg+xml" sizes="any"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+</head>
+<body class="catalog-page"><a class="skip-link" href="#main">Skip to content</a><header class="site-header"><div class="nav-wrap"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="nav-icon-menu" d="M4 6h16M4 12h16M4 18h16"/><path class="nav-icon-close" d="m6 6 12 12M6 18 18 6"/></svg></button><div class="nav-panel" id="site-navigation"><nav class="site-nav" aria-label="Main navigation"><a href="../get-started.html">Get started</a><a href="../builder/">Builder</a><a href="../guides.html" aria-current="page" data-documentation-link>Documentation</a></nav><a class="github-link" href="https://github.com/roryvossepoel/OSDStage">GitHub</a></div></div></header>
+<main class="shell" id="main">
+<div class="page-intro"><p class="eyebrow">Find your next command</p><h1>Apps and configuration.</h1><p class="lead">Find the app, setting or command you want to stage.</p></div>
+
+  <p class="notice"><a href="../builder/#/browse">Open the Content Catalog</a> to browse packages and add them directly to a deployment in the Builder.</p>
+  <section class="panel toolbar">
+    <div class="searchbox">
+      <span data-icon="search"></span>
+      <input id="search" type="search" aria-label="Search components" placeholder="Search apps, settings, commands…">
+    </div>
+    <select id="sourceFilter" aria-label="Filter by source">
+      <option value="">All sources</option>
+      <option value="BuiltIn">Built-in</option>
+      <option value="Repository">Your repository</option>
+    </select>
+    <select id="typeFilter" aria-label="Filter by component type">
+      <option value="">All types</option>
+      <option>App</option><option>Configuration</option><option>Script</option><option>Font</option>
+      <option>Certificate</option><option>Driver</option><option>Wallpaper</option><option>LockScreen</option>
+    </select>
+    <select id="archFilter" aria-label="Filter by architecture">
+      <option value="">All architectures</option>
+    </select>
+  </section>
+
+  <div class="catalog-summary" aria-label="Catalog summary">
+    <div class="catalog-counts">
+      <span><strong id="allCount">0</strong> components</span>
+      <span><strong id="builtinCount">0</strong> built-in</span>
+      <span><strong id="repoCount">0</strong> repository</span>
+    </div>
+    <div class="catalog-summary-actions">
+      <a href="../metadata/builtins.json" target="_blank" rel="noreferrer">Definitions JSON</a>
+      <button id="repositoryToggle" type="button" aria-expanded="false" aria-controls="repositoryPanel">+ Add repository</button>
+    </div>
+  </div>
+  <span id="builtinStatus" class="inline-status catalog-global-status" role="status" aria-live="polite" hidden></span>
+
+  <section id="repositoryPanel" class="panel repository-bar" aria-label="Repository catalog" hidden>
+    <form id="catalogForm" class="catalog-form">
+      <label for="catalogUrl">Repository catalog URL <span class="optional">optional</span></label>
+      <div class="catalog-inputs">
+        <input id="catalogUrl" type="url" placeholder="https://example.com/catalog.json" aria-describedby="repositoryHelp repoStatus">
+        <button class="primary" type="submit">Load</button>
+        <button id="clearRepository" type="button" title="Remove repository packages from this view" hidden>Clear</button>
+      </div>
+    </form>
+    <p id="repositoryHelp" class="catalog-help">Add your own packages using the URL of your repository’s <code>catalog.json</code>. HTTPS and CORS access are required. <a href="../faq.html">Help with repository loading</a></p>
+    <div class="source-meta">
+      <a id="repoLink" hidden></a>
+      <span id="repoStatus" class="inline-status" role="status" aria-live="polite" hidden></span>
+    </div>
+  </section>
+  <details id="loadErrors" class="panel load-errors" hidden>
+    <summary>Repository warnings and errors</summary>
+    <ul id="errorList"></ul>
+  </details>
+
+  <div class="results-toolbar">
+    <span id="resultSummary" role="status" aria-live="polite"></span>
+    <div class="results-controls">
+      <label for="pageSize">Per page</label>
+      <select id="pageSize">
+        <option value="12">12</option><option value="24">24</option>
+        <option value="48">48</option><option value="96">96</option><option value="all">All</option>
+      </select>
+      <div class="view-switch" role="group" aria-label="Display mode">
+        <button id="tileView" type="button" aria-pressed="true" aria-controls="cards">Tiles</button>
+        <button id="listView" type="button" aria-pressed="false" aria-controls="cards">List</button>
+      </div>
+    </div>
+  </div>
+  <section id="cards" class="cards" aria-label="Components"></section>
+  <nav class="pagination" aria-label="Component pages">
+    <button id="previousPage" class="pagination-button" type="button" aria-controls="cards"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg><span>Previous</span></button>
+    <span id="pageSummary" aria-live="polite"></span>
+    <button id="nextPage" class="pagination-button" type="button" aria-controls="cards"><span>Next</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 6 6 6-6 6"/></svg></button>
+  </nav>
+</main><footer class="site-footer">
+  <div class="footer-brand"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><p>Your choices. Ready before OOBE.</p><span class="footer-license">Open source · MIT licensed</span></div>
+  <nav class="footer-links" aria-label="Project links"><a href="../get-started.html">Getting started</a><a href="../builder/#/browse">Catalog</a><a href="../report.html">Delivery report</a><a href="../faq.html">FAQ</a><a href="https://www.powershellgallery.com/packages/OSDStage">PowerShell Gallery</a><a href="../release-notes.html">Release notes</a><a href="https://github.com/roryvossepoel/OSDStage">Source on GitHub</a><a href="https://github.com/roryvossepoel/OSDStage/issues">Report an issue</a><a href="https://github.com/roryvossepoel/OSDStage/blob/main/LICENSE">MIT license</a></nav>
+</footer>
+<noscript><p class="notice">Enable JavaScript to browse the catalog. The guides work without it.</p></noscript>
+<script src="app.js"></script>
+<script src="../assets/site.js"></script>
+</body>
+</html>
