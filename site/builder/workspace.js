@@ -202,6 +202,25 @@ const Workspace = (() => {
     scanState={catalog:{state:'ok',detail:'Schema 2 catalog loaded · '+stats.count+(stats.count===1?' package ID':' package IDs')},manifests:stateFor(stats),connection:'pending'};
     drawChecks();setFindings('workspace-',data);
     if(!candidate.ready){status('No package has a complete set of verified manifests. The catalog was not connected.');return;}
+    if(project.reconnectCatalog){
+      // Check saved IDs before binding. Disconnecting a different catalog would
+      // otherwise require removing the very selections we are trying to restore.
+      const packages=new Map(R.builderRows(data).map(row=>[row.id,row]));
+      const missing=D.selections(project).filter(item=>{
+        const type=item.type==='repo'?'App':BuilderComponents.definitions[item.type]?.repositoryType;
+        if(!type)return false;
+        const row=packages.get(item.id);
+        return !row||row.type!==type||row.status!=='ready'||row.blocked;
+      }).map(item=>item.id);
+      if(missing.length){
+        candidate.ready=false;
+        scanState.connection={state:'error',detail:'Imported packages unavailable'};
+        drawChecks();
+        status('Catalog not connected. No matching x64 or universal package for '+missing.slice(0,5).join(', ')+
+          (missing.length>5?' and '+(missing.length-5)+' more':'')+'. Check the package IDs and types, try another catalog or remove these selections. Your project is unchanged.');
+        return;
+      }
+    }
     if(stats.valid===stats.variants){applyCandidate();return;}
     status(manifestSummary(stats)+'. Review the findings before connecting.');
     $('workspace-use').textContent='Connect valid packages';
@@ -449,6 +468,7 @@ const Workspace = (() => {
     $('workspace-more').textContent='Show '+Math.min(pageSize,Math.max(0,matches.length-limit))+' more';
   }
   function connectionLabel(){
+    if(project.reconnectCatalog)return 'Reconnect required';
     if(!source)return 'Built-in only';
     const available=R.builderRows(rows).filter(r=>r.status==='ready'&&!r.blocked).length;
     return available+' '+(available===1?'package':'packages')+' available';
@@ -466,7 +486,7 @@ const Workspace = (() => {
     else if(!repositoryDetail.contains(repositoryInstructions[0]))repositoryDetail.replaceChildren(...repositoryInstructions);
     $('catalog-primary-title').textContent=connected?'Use built-in and custom content':'Use built-in content';
     $('catalog-primary-detail').textContent=connected?'In the next step, you can combine built-in components with packages from your catalog. Select “Your catalog” in the source filter to see only your packages.':'In the next step, you can select apps such as Microsoft 365 Apps and Company Portal, configure Windows SSO consent and include Windows Update.';
-    $('catalog-optional').hidden=connected;
+    $('catalog-optional').hidden=connected||!!project.reconnectCatalog;
     for(const id of ['foundation-connect','catalog-connect']){
       const button=$(id);
       button.textContent=connected?'Disconnect catalog':'Connect catalog';

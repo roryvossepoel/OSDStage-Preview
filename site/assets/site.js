@@ -35,7 +35,7 @@ navPanel?.querySelectorAll('.site-nav > a').forEach(link => {
 // One shared documentation disclosure; the original Documentation link is
 // the no-JavaScript fallback. The destination URLs work at any page depth.
 const documentationLink = navPanel?.querySelector('[data-documentation-link]');
-const pathPrefix = document.body.matches('.catalog-page, .builder-page') ? '../' : '';
+const pathPrefix = document.body.matches('.catalog-page, .builder-page, .authoring-page') ? '../' : '';
 // Keep navigation inside an active Builder project in the same document.
 const workspaceLink = document.body.matches('.workspace-preview-page') ? '' : pathPrefix+'builder/';
 const builderLink = workspaceLink || '#/start';
@@ -356,7 +356,6 @@ if (siteFooter) {
       <nav class="footer-column" aria-label="Resources">
         <span class="footer-heading">Resources</span>
         <a href="${pathPrefix}get-started.html">Get started</a>
-        <a href="${builderLink}">Builder</a>
         <a href="${workspaceLink}#/browse">Catalog</a>
         <a href="${pathPrefix}guides.html">Documentation</a>
         <a href="${pathPrefix}report.html">Delivery report</a>
@@ -369,6 +368,12 @@ if (siteFooter) {
         <a href="https://github.com/roryvossepoel/OSDStage">GitHub</a>
         <a href="https://github.com/roryvossepoel/OSDStage/issues">Report an issue</a>
         <a href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/sources.md">Sources & references</a>
+      </nav>
+      <nav class="footer-column footer-builders" aria-label="Builders">
+        <span class="footer-heading">Builders</span>
+        <a href="${builderLink}">Deployment Builder</a>
+        <a href="${pathPrefix}catalog-builder/">Catalog Builder</a>
+        <a href="${pathPrefix}package-builder/">Package Builder</a>
       </nav>
     </div>
     <div class="footer-utility">

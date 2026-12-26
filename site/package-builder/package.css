@@ -1,0 +1,13 @@
+.authoring .package-hint {font-size:.9rem;font-weight:400;color:var(--soft);line-height:1.55}
+.authoring .package-picker {padding:1.15rem;border:1px dashed var(--edge);border-radius:12px;background:var(--wash);display:grid;gap:.9rem}
+.authoring .package-tree {background:var(--wash);border-radius:12px;padding:1.1rem;overflow-wrap:anywhere}
+.authoring .package-tree p, .package-tree strong, .authoring #manifest-path {font-family:var(--type-mono);font-size:.88rem}
+.authoring .package-tree p {margin:0 0 .3rem;color:var(--accent)}
+.package-tree div {position:relative;display:grid;margin-left:.5rem;padding:.7rem 0 .35rem 1.3rem}
+.package-tree div:before {position:absolute;content:"";top:0;left:0;width:.95rem;height:100%;border-left:1px solid var(--edge)}
+.package-tree div:after {position:absolute;content:"";top:1.4rem;left:0;width:.95rem;border-top:1px solid var(--edge)}
+.package-tree div:last-child:before {height:1.4rem}
+.package-tree span, #progress, #copy-result {font-size:.9rem;color:var(--soft)}
+.authoring :is(#file-list,#downloads) summary {cursor:pointer;color:var(--accent);font-weight:600}
+#file-names {max-height:13rem;overflow:auto;padding:0 0 0 1.5rem;margin:.5rem 0 0;overflow-wrap:anywhere;font: .85rem/1.65 var(--type-mono)}
+.authoring #downloads [open] pre {margin-top:.6rem}

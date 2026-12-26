@@ -16,6 +16,11 @@
     <h1 id="workspace-page-title" tabindex="-1">Catalog &amp; Builder</h1>
     <p class="lead" id="workspace-intro">Explore available components or build your own deployment.</p>
   </div>
+  <div class="project-file-tools" role="group" aria-label="Deployment project">
+    <button id="open-project" type="button" class="project-action" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5a1 1 0 0 1 1-1h5l3 3h7a1 1 0 0 1 1 1v2M3 19l3-9h16l-3 10H4Z"/></svg>Open project</button>
+    <button id="save-project" type="button" class="project-action" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Save project</button>
+    <input type="file" id="project-file" accept=".json,application/json" aria-label="Choose deployment project" hidden>
+  </div>
   <a id="browse-create" class="project-action primary" href="#/start" hidden>Open Builder →</a>
   </div>
   <section id="workspace-landing" class="workspace-landing" aria-labelledby="landing-title" tabindex="-1">
@@ -55,6 +60,8 @@
       <a id="workspace-explore" href="#/browse" hidden>Explore catalog<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></a>
     </div>
   </div>
+  <div id="project-import-status" role="status" hidden></div>
+  <div id="project-reconnect" hidden>Reconnect your catalog in <a href="#/repository">Content sources</a> to check the imported package IDs. <button type="button" id="project-builtin-only" hidden>Continue with built-in content only</button></div>
   <div class="project-columns workspace-single" id="workspace-columns" hidden>
     <section id="foundation-view" class="project-content" aria-labelledby="foundation-title" tabindex="-1">
       <header class="foundation-heading">
@@ -99,6 +106,10 @@
             </div>
           </div>
         </div>
+      </div>
+      <div class="project-authoring-links">Prepare your own content
+        <a href="../package-builder/" target="_blank" rel="noopener">Package Builder ↗</a>
+        <a href="../catalog-builder/" target="_blank" rel="noopener">Catalog Builder ↗</a>
       </div>
       <div class="workspace-next">
         <a class="workspace-back workspace-step-back" href="#/start"><svg class="" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m7-7-7 7 7 7"/></svg> Foundation</a>
@@ -389,6 +400,23 @@
   <div class="dialog-body"><p id="workspace-disconnect-copy"></p><p>Built-in components and Foundation settings will remain unchanged.</p></div>
   <div class="dialog-actions"><button type="button" class="project-action" id="workspace-disconnect-cancel" autofocus>Cancel</button><button type="button" class="project-action primary" id="workspace-disconnect-accept">Disconnect catalog</button></div>
 </dialog>
+<dialog id="project-dialog" class="builder-dialog" aria-labelledby="project-dialog-heading">
+  <div class="dialog-head">
+    <h2 id="project-dialog-heading">Deployment project</h2>
+    <button type="button" id="project-close" class="dialog-close" aria-label="Close project dialog">×</button>
+  </div>
+  <div class="dialog-body">
+    <div id="project-description"></div>
+    <label id="project-name-field" class="field" for="project-name" hidden>Project name
+      <input id="project-name" type="text" maxlength="80" autocomplete="off" spellcheck="false">
+    </label>
+    <div id="project-file-error" role="alert" hidden></div>
+  </div>
+  <div class="dialog-actions">
+    <button type="button" id="project-cancel" class="project-action">Cancel</button>
+    <button type="button" id="project-confirm" class="project-action primary">Open project</button>
+  </div>
+</dialog>
 <dialog id="selection-remove-confirm" class="builder-dialog workspace-remove-dialog" aria-labelledby="selection-remove-title" aria-describedby="selection-remove-copy">
   <div class="dialog-head"><h2 id="selection-remove-title">Remove component?</h2><button type="button" class="dialog-close" id="selection-remove-close" aria-label="Close removal confirmation">×</button></div>
   <div class="dialog-body"><p id="selection-remove-copy">Remove <strong id="selection-remove-name"></strong> from your deployment? Its configuration will be removed. Other selected components remain unchanged.</p></div>
@@ -428,5 +456,7 @@
 <script defer src="../builders/app-options-ui.js"></script>
 <script defer src="deployment-preview.js?v=architecture-1"></script>
 <script defer src="workspace-code.js"></script>
+<script defer src="project-file.js"></script>
 <script defer src="project-preview.js?v=preview-catalog-9"></script>
+<script defer src="project-io.js"></script>
 </body></html>

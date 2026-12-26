@@ -426,3 +426,30 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
   .workspace-deployment-page .workspace-categories{display:none}
   .workspace-deployment-page #browse-category{display:block}
 }
+
+/* Project files belong to the deployment workspace, including Review & Download. */
+.project-file-tools{display:none}
+.workspace-deployment-page .workspace-intro-row{position:relative}
+.workspace-deployment-page .project-file-tools{display:flex;gap:.625rem;position:absolute;right:0;bottom:1.55rem}
+.project-file-tools .project-action{font-size:var(--type-label);color:var(--accent)}
+#project-dialog{width:min(34rem,calc(100vw - 2rem));overflow-wrap:anywhere}
+#project-dialog .dialog-body p:first-child{font-weight:650}
+#project-dialog .dialog-body p:last-child{margin-bottom:0}
+#project-dialog .dialog-body details{margin-bottom:.875rem}
+#project-dialog summary{cursor:pointer;color:var(--accent);font-weight:600}
+#project-dialog li{font-size:var(--type-label);margin:.25rem 0}
+#project-file-error{padding-top:.75rem;color:light-dark(#993921,#ffbca5)}
+#project-dialog #project-name{width:100%}
+#project-reconnect,#project-import-status{background:var(--wash);color:var(--ink);overflow-wrap:anywhere;font-size:var(--type-label);padding:.7rem 1rem;border-radius:.6rem;margin:.75rem 0}
+#project-builtin-only{font:inherit;border:0;padding:0;background:none;color:var(--accent);text-decoration:underline}
+body:not(.workspace-deployment-page) :is(#project-reconnect,#project-import-status){display:none}
+.project-authoring-links{display:flex;gap:.5rem 1rem;align-items:center;flex-wrap:wrap;margin-top:1rem;color:var(--soft);font-size:var(--type-label)}
+.project-authoring-links a{font-weight:600}
+@media(max-width:880px){
+  .workspace-deployment-page .project-file-tools{position:static;flex-wrap:wrap;margin:0 0 1.125rem}
+  .project-file-tools .project-action{padding:.5rem .65rem;gap:.35rem}
+}
+@media(max-width:390px){
+  .project-file-tools .project-action{font-size:var(--type-caption);padding:.45rem}
+  .project-file-tools .project-action svg{display:none}
+}

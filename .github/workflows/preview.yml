@@ -59,7 +59,7 @@ jobs:
         run: |
           node build/test_catalog.cjs
           node build/test_builders.cjs
-          node --test build/test_workspace.cjs build/test_workspace_code.cjs
+          node --test build/test_workspace.cjs build/test_workspace_code.cjs build/test_project_files.cjs build/test_catalog_editor.cjs
 
       - name: Parse generated PowerShell scripts without executing them
         working-directory: source
@@ -82,7 +82,7 @@ jobs:
         run: |
           node --check site/assets/site.js
           node --check site/catalog/app.js
-          for file in site/builders/*.js site/builder/*.js; do node --check "$file"; done
+          for file in site/builders/*.js site/builder/*.js site/catalog-builder/*.js site/package-builder/*.js; do node --check "$file"; done
 
       - name: Install Chromium test dependencies
         working-directory: source
@@ -106,6 +106,10 @@ jobs:
           $path = Join-Path $env:RUNNER_TEMP 'OSDStage-FictionalReport.html'
           ConvertTo-OSDStageReportHtml -Report $report | Set-Content -LiteralPath $path -Encoding UTF8
           "OSDSTAGE_REPORT_GENERATED=$path" | Out-File -LiteralPath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Check project files and standalone builders in Chromium
+        working-directory: source
+        run: node --test build/test_project_browser.cjs build/test_package_builder.cjs build/test_builder_flow.cjs
 
       - name: Check responsive navigation and workspace in Chromium
         working-directory: source
@@ -131,6 +135,8 @@ jobs:
           git -C source rev-parse HEAD > source/dist/site/preview-source-revision.txt
           test -f source/dist/site/index.html
           test -f source/dist/site/builder/index.html
+          test -f source/dist/site/catalog-builder/index.html
+          test -f source/dist/site/package-builder/index.html
           test -f source/dist/site/metadata/builtins.json
           python3 - <<'PYTHON' >> "$GITHUB_OUTPUT"
           import hashlib, json

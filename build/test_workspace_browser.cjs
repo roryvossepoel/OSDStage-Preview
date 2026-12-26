@@ -54,6 +54,9 @@ const server=http.createServer(async(req,res)=>{
       const catalogLink=p.locator('.site-footer').getByRole('link',{name:'Catalog',exact:true});
       assert(await catalogLink.isVisible(),p.url()+' has a Catalog footer link');
       assert.equal(await referenceCatalog(p).evaluate(a=>a.href),await catalogLink.evaluate(a=>a.href),p.url());
+      const builders=p.locator('.footer-builders a');
+      assert.deepEqual(await builders.evaluateAll(links=>links.map(a=>a.pathname)),
+        ['/builder/','/catalog-builder/','/package-builder/'],p.url()+' links to all three builders');
       const release=await p.locator('.documentation-version small').textContent();
       const version=release.match(/v([\d.]+)$/)[1];
       const badge=p.locator('.site-footer .footer-version');
@@ -858,10 +861,10 @@ const server=http.createServer(async(req,res)=>{
         const links=Array.from(main.querySelectorAll('nav a'));
         return {links:links.length,aligned,columnsAligned:Math.abs(r[0].top-r[1].top)<1.5,columnsDistinct:r[0].right<=r[1].left+1,brandStacked:b.bottom<=r[0].top+1,fit:main.scrollWidth<=main.clientWidth+1&&links.every(n=>n.scrollWidth<=n.clientWidth+1),externalIndicators:main.querySelectorAll('nav .link-indicator-external').length};
       });
-      assert(footerLayout.links===11&&footerLayout.columnsAligned&&footerLayout.columnsDistinct&&footerLayout.fit&&footerLayout.externalIndicators===4,'Footer preserves every link in balanced columns: '+JSON.stringify(footerLayout));
-      if(width>850) assert(footerLayout.aligned,'Footer wordmark and both column headings share a centerline');
-      if(width<=850) assert(footerLayout.brandStacked,'Mobile and tablet footer show the brand above both navigation groups');
-      for(const path of ['get-started.html','guides.html','faq.html','report.html','release-notes.html','catalog/index.html','builder/#/landing']){
+      assert(footerLayout.links===13&&footerLayout.columnsAligned&&footerLayout.columnsDistinct&&footerLayout.fit&&footerLayout.externalIndicators===4,'Footer preserves every link in balanced columns: '+JSON.stringify(footerLayout));
+      if(width>850) assert(footerLayout.aligned,'Footer wordmark and all column headings share a centerline');
+      if(width<=850) assert(footerLayout.brandStacked,'Mobile and tablet footer show the brand above all navigation groups');
+      for(const path of ['get-started.html','guides.html','faq.html','report.html','release-notes.html','catalog/index.html','builder/#/landing','catalog-builder/','package-builder/']){
         await compare.goto(baseAddress+path);
         if(width===1366)await checkSiteLinks(compare);
         const pageSurface=await background(compare);
@@ -880,7 +883,7 @@ const server=http.createServer(async(req,res)=>{
         }
         // Verify expanded page panels use the content width, not the retired 960px cap.
         const panel=await compare.evaluate(()=>{
-          const el=document.querySelector('.workspace-landing,.docs-layout,.quickstart-layout,.steps,.report-showcase,.catalog-page .toolbar');
+          const el=document.querySelector('.workspace-landing,.docs-layout,.quickstart-layout,.steps,.report-showcase,.catalog-page .toolbar,.author-grid');
           if(!el)return null;
           const b=el.getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect(),s=getComputedStyle(document.querySelector('main'));
           return {left:b.left,right:b.right,expectedLeft:m.left+parseFloat(s.paddingLeft),expectedRight:m.right-parseFloat(s.paddingRight)};

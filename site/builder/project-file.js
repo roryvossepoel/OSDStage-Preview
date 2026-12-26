@@ -1,0 +1,212 @@
+// A project describes editable choices only. Never accept scripts, catalog snapshots,
+// credentials or a grant to use the registry fallback from a project file.
+const DeploymentProject = (() => {
+  'use strict';
+  const C=BuilderCore, S=BuilderScopes, B=BuilderComponents, D=Deployment;
+  const format='OSDStageProject', version=2, maxBytes=5*1024*1024;
+  const baseFields=['moduleSource','moduleVersion','modulePath','cache','windowsPath','final','cleanup',
+    'preventSleep','logDirectory','resultDirectory','logPath','resultPath'];
+  const officeFields=['officeMode','officeFallback','officeXmlPath','officeVersion','officeRemoveMsi','officeAcceptEula',
+    'officeFileFormat','officeExtraLanguages','officeDevice','officeUpdates','officeArchitecture','officeAddonLanguage',
+    'officeChannel','officeProduct','officeLanguages','officeShared','officeVisio','officeProject','officeExclude'];
+  const appFields=selected=>['selected','repoSelected','appOptions',
+    ...(selected.includes('Microsoft365Apps')?officeFields:[]),
+    ...(selected.includes('MozillaFirefoxEnterprise')?['firefoxChannel','firefoxLanguage']:[])];
+  const fields=type=>B.definitions[type].keys.filter(k=>!['wifiPassword','allowRegistryFallback','repositorySkipRefresh'].includes(k));
+  const pick=(data,keys)=>Object.fromEntries(keys.map(k=>[k,data[k]]));
+  const object=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+  const same=(a,b)=>a.length===b.length&&a.every(key=>b.includes(key));
+  const defaults=C.defaults();
+  const validID=id=>typeof id==='string'&&/^[a-z0-9][a-z0-9._-]{0,179}$/i.test(id)&&!id.includes('..');
+  const validName=name=>typeof name==='string'&&name.length<=80&&name.trim()===name&&!!name&&
+    !/[<>:"/\\|?*\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(name)&&!/[. ]$/.test(name);
+  function requireValue(value,message='Invalid project data. No changes were applied.'){
+    if(!value)throw Error(message);
+  }
+  function shape(data,names,where){
+    requireValue(object(data)&&same(Object.keys(data),names),'Missing or unsupported fields in '+where+'.');
+  }
+  function parse(text){
+    requireValue(typeof text==='string'&&new TextEncoder().encode(text).length<=maxBytes,'Choose a project file up to 5 MiB.');
+    let data;
+    try{data=JSON.parse(text.replace(/^\uFEFF/,''));}
+    catch{throw Error('Choose a valid .osdstage.json project. PowerShell scripts cannot be opened as projects.');}
+    // Detect duplicates before JSON.parse's last-value rule can affect the deployment.
+    const levels=[];
+    for(const token of text.matchAll(/"(?:\\.|[^"\\])*"\s*:?|[{}\[\]]/gs)){
+      const t=token[0];
+      if(t==='{'||t==='['){
+        requireValue(levels.length<16,'Too many nested objects in this project.');
+        levels.push(t==='{'?new Set():null);
+      }else if(t==='}'||t===']')levels.pop();
+      else if(t.endsWith(':')){
+        const key=JSON.parse(t.slice(0,-1)),keys=levels.at(-1);
+        requireValue(keys&&!keys.has(key)&&!['__proto__','constructor','prototype'].includes(key),'Duplicate or reserved project field.');
+        keys.add(key);
+      }
+    }
+    requireValue(object(data)&&data.format===format,'Choose an OSDStage deployment project, not a catalog or manifest.');
+    requireValue(data.schemaVersion===1||data.schemaVersion===version,
+      data.schemaVersion>version?'This project needs a newer Builder. Your current project is unchanged.':'Unsupported project format.');
+    requireValue(validName(data.name),'Use a project name of 1 to 80 characters without file path symbols.');
+    if(Object.hasOwn(data,'exportedAt')){
+      requireValue(typeof data.exportedAt==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(data.exportedAt)&&Number.isFinite(Date.parse(data.exportedAt)));
+      delete data.exportedAt;
+    }
+    return data;
+  }
+
+  function appSettings(input){
+    const s=S.appState(input);
+    return {...pick(s,appFields(s.selected)),
+      appOptions:Object.fromEntries(s.selected.map(id=>[id,s.appOptions[id]]))};
+  }
+  function validateApps(data){
+    requireValue(object(data)&&Array.isArray(data.selected)&&Array.isArray(data.repoSelected));
+    shape(data,appFields(data.selected),'application settings');
+    const {selected,repoSelected,appOptions}=data;
+    requireValue(selected.length+repoSelected.length>0&&repoSelected.length<=500&&selected.length<=APPS.length);
+    for(const ids of [selected,repoSelected]){
+      requireValue(ids.every(validID)&&new Set(ids.map(id=>id.toLowerCase())).size===ids.length,'Duplicate or invalid application IDs.');
+    }
+    shape(appOptions,selected,'application options');
+    for(const id of selected){
+      requireValue(APPS.some(a=>a.Id===id)&&Object.hasOwn(defaults.appOptions,id),'A selected app is no longer supported. No selections have been removed.');
+      shape(appOptions[id],Object.keys(defaults.appOptions[id]),id);
+    }
+    const s=S.appState(C.importSettings({schemaVersion:2,...data},APPS));
+    // Only a freshly connected catalog can validate the custom package IDs.
+    if(selected.length)requireValue(!S.validateApps({...s,source:'builtin',repoSelected:[]},APPS,'x64').length,
+      'Review the selected application settings in the original project. They are incompatible with this Builder.');
+    s.source=repoSelected.length?(selected.length?'both':'repository'):'builtin';
+    return s;
+  }
+  const rowFields={
+    registry:['path','type','view','name','value'],variables:['name','action','expand','value'],
+    services:['name','startup','state','timeout']
+  };
+  function validateComponent(id,data,orders){
+    requireValue(Object.hasOwn(B.definitions,id)&&!B.definitions[id].legacy,'This Builder cannot restore one of the components. Nothing was removed.');
+    const title=D.title(id);
+    shape(data,fields(id),title);
+    if(B.isRepository(id)){
+      requireValue(typeof data.repositoryIds==='string'&&C.list(data.repositoryIds).length<=500&&C.list(data.repositoryIds).every(validID));
+    }else{
+      const input={schemaVersion:2,...data};
+      for(const [field,keys] of Object.entries(rowFields))if(Object.hasOwn(data,field)){
+        requireValue(Array.isArray(data[field]));
+        for(const row of data[field])shape(row,keys,title);
+      }
+      if(data.fileOperations){
+        requireValue(Array.isArray(data.fileOperations));
+        input.fileOperations=data.fileOperations.map(({order,...op})=>{
+          requireValue(Number.isSafeInteger(order)&&order>=0&&order<10000000&&!orders.has(order),'Duplicate or invalid file operation order.');
+          orders.add(order);
+          return op;
+        });
+      }
+      C.importSettings(input,APPS);
+      if(data.fileOperations)data.fileOperations=data.fileOperations.map(({order,...op})=>({...op,_order:order}));
+    }
+    const normalized=B.state(id,data);
+    for(const field of ['startEnabled','taskbarEnabled','inboxEnabled','wifi','updates']){
+      if(Object.hasOwn(data,field))requireValue(data[field]===true,'Invalid component state.');
+    }
+    if(id==='variables')requireValue(!data.appendPath,'Use the Extend PATH component for directory additions.');
+    const errors=B.validate(id,normalized).filter(e=>!(id==='wifi'&&C.hasInlineWifiPassword(normalized)&&e.message.startsWith('Enter a Wi-Fi password')));
+    requireValue(!errors.length,title+' has invalid or unsupported settings. Check the source project.');
+    return pick(normalized,B.definitions[id].keys);
+  }
+  function toData(project,name){
+    requireValue(validName(name),'Use a project name of 1 to 80 characters without file path symbols.');
+    const base=S.baseState(project.base||{}),parts=D.normalizeParts(project.parts);
+    const components=Object.entries(parts).map(([id,item])=>{
+      if(id==='apps')return {id,settings:appSettings(item)};
+      requireValue(Object.hasOwn(B.definitions,id)&&!B.definitions[id].legacy,'Resolve legacy settings before saving.');
+      const settings=pick(B.state(id,item),fields(id));
+      if(settings.fileOperations)settings.fileOperations=settings.fileOperations.map(({_order,...row})=>({...row,order:_order}));
+      return {id,settings};
+    });
+    return {format,schemaVersion:version,name,foundation:pick(base,baseFields),
+      catalogRequired:!!project.reconnectCatalog||base.source!=='builtin'||hasPackages(parts),components};
+  }
+  function hasPackages(parts){
+    return !!parts.apps?.repoSelected?.length||Object.keys(parts).some(id=>B.isRepository(id));
+  }
+  function serialize(project,name){
+    const data=toData(project,name);
+    const output=JSON.stringify({...data,exportedAt:new Date().toISOString()},null,2)+'\n';
+    // Refuse to hand out a file that this version could not read back.
+    open(output);
+    return output;
+  }
+  function open(text){
+    const data=parse(text),migrated=data.schemaVersion===1;
+    const file=migrated?upgradeV1(data):data;
+    shape(file,['format','schemaVersion','name','foundation','catalogRequired','components'],'the project');
+    shape(file.foundation,baseFields,'Foundation');
+    const base=S.baseState(C.importSettings({schemaVersion:2,...file.foundation},APPS));
+    requireValue(!S.validateBase(base).length,'Invalid Foundation settings.');
+    requireValue(typeof file.catalogRequired==='boolean'&&Array.isArray(file.components)&&file.components.length<=D.types.length+1);
+    const parts={},orders=new Set();
+    for(const c of file.components){
+      shape(c,['id','settings'],'a component');
+      requireValue(typeof c.id==='string'&&!Object.hasOwn(parts,c.id),'Duplicate or invalid component.');
+      parts[c.id]=c.id==='apps'?validateApps(c.settings):validateComponent(c.id,c.settings,orders);
+    }
+    requireValue(file.catalogRequired||!hasPackages(parts),'A repository selection needs a catalog.');
+    requireValue(!parts.registry||!B.validate('registry',parts.registry,parts).length,'A registry setting conflicts with a selected Windows setting.');
+    const project={base,parts,reconnectCatalog:file.catalogRequired};
+    const notes=[];
+    if(migrated)notes.push('Converted the earlier project format to format 2. Save a new copy to keep it.');
+    if(file.catalogRequired)notes.push('Reconnect your catalog under Content sources to validate the package IDs. No URL was saved.');
+    if(parts.wifi&&C.hasInlineWifiPassword(parts.wifi))notes.push('Enter your Wi-Fi password again in Components before downloading the script.');
+    if(parts.wallpaper||parts.lockscreen)notes.push('Images use CSP only. Review registry fallback again if needed.');
+    return {project,name:file.name,notes};
+  }
+
+  // The standalone design sample used a smaller public format. Retain its
+  // exact choices and historical defaults independently of future UI defaults.
+  function upgradeV1(old){
+    shape(old,['format','schemaVersion','name','foundation','components'],'the earlier project');
+    shape(old.foundation,['moduleVersion','finalAction'],'the earlier Foundation');
+    const {moduleVersion,finalAction}=old.foundation;
+    requireValue(['current','1.1.0'].includes(moduleVersion)&&['None','Reboot','Shutdown'].includes(finalAction));
+    const parts={},seen=new Set(),presets={WindowsSSO:'windows-sso',FastStartup:'fast-startup',FirstSignIn:'first-sign-in'};
+    requireValue(Array.isArray(old.components)&&old.components.length<=9);
+    for(const c of old.components){
+      shape(c,['id','settings'],'the earlier component');
+      const {id,settings:s}=c;
+      requireValue(typeof id==='string'&&!seen.has(id),'Duplicate components in the original project.');
+      seen.add(id);
+      if(['7Zip','GoogleChromeEnterprise','MicrosoftTeams','MicrosoftCompanyPortal','RepositoryApp'].includes(id)){
+        const apps=parts.apps??={selected:[],repoSelected:[],appOptions:{}};
+        if(id==='RepositoryApp'){
+          shape(s,['packageId'],id);
+          requireValue(validID(s.packageId));
+          apps.repoSelected.push(s.packageId);
+        }else{
+          shape(s,id==='MicrosoftTeams'?['architecture','meetingAddin']:['architecture'],id);
+          requireValue(s.architecture==='x64');
+          apps.selected.push(id);
+          apps.appOptions[id]={architecture:'x64'};
+          if(id==='MicrosoftTeams'){
+            requireValue(typeof s.meetingAddin==='boolean');
+            apps.appOptions[id].addin=s.meetingAddin;
+          }
+        }
+      }else if(Object.hasOwn(presets,id)){
+        shape(s,['enabled'],id);
+        requireValue(typeof s.enabled==='boolean');
+        const key=presets[id],preset=C.registryPresets.find(p=>p.id===key);
+        parts[key]={registry:[{...preset.row,value:s.enabled?'1':'0'}]};
+      }else if(id==='WindowsUpdate'){
+        shape(s,['includeDrivers','scanOnly','timeoutMinutes'],id);
+        requireValue(typeof s.includeDrivers==='boolean'&&s.scanOnly===false&&s.timeoutMinutes===30);
+        parts.updates={updates:true,drivers:s.includeDrivers,scanOnly:false,updateTimeout:30,driverClassMode:'',driverClasses:''};
+      }else throw Error('Unsupported component in the earlier project. Your current project has not changed.');
+    }
+    return toData({base:{moduleSource:'gallery',moduleVersion,final:finalAction,cache:'OSDCloud',cleanup:'OnSuccess',preventSleep:true},parts},old.name);
+  }
+  return {serialize,open,hasPackages,maxBytes,validName};
+})();

@@ -106,7 +106,7 @@ class PagesTests(unittest.TestCase):
                 self.assertCountEqual(cards, expected)
 
     def test_navigation_and_local_links_under_project_subpath(self):
-        self.assertEqual(len(self.docs),14)
+        self.assertEqual(len(self.docs),16)
         for p,d in self.docs.items():
             with self.subTest(page=p.name):
                 self.assertEqual(d.lang,'en');self.assertEqual(d.h1,1);self.assertEqual(d.main,1)
@@ -127,7 +127,7 @@ class PagesTests(unittest.TestCase):
                     elif u.fragment and target in self.docs:
                         self.assertIn(unquote(u.fragment),self.docs[target].ids)
     def test_shared_navigation_assets_are_content_versioned(self):
-        names = ('site.css', 'site.js', 'home.css', 'report.css')
+        names = ('site.css', 'site.js', 'home.css', 'report.css', 'authoring.css')
         versions = {name: 'v=' + hashlib.sha256((OUT / 'assets' / name).read_bytes()).hexdigest()[:16]
                     for name in names}
         seen = set()
@@ -144,6 +144,8 @@ class PagesTests(unittest.TestCase):
                 expected = set(names[:2])
                 if page == OUT / 'index.html':
                     expected.add('home.css')
+                if page.parent.name in ('catalog-builder', 'package-builder'):
+                    expected.add('authoring.css')
                 if 'assets/report.css' in (ROOT / 'site' / page.relative_to(OUT)).read_text(encoding='utf-8'):
                     expected.add('report.css')
                 self.assertEqual(present, expected, f'Content-versioned assets missing in {page}')
@@ -217,8 +219,25 @@ class PagesTests(unittest.TestCase):
         self.assertIn('data-workspace-nav="builder"',page.read_text())
         self.assertIn('workspace-explore',self.docs[page].ids)
         assets={url.path:url.query for url in map(urlsplit,self.docs[page].links)}
-        for asset in ('workspace.js','workspace.css','project-preview.js'):
+        for asset in ('workspace.js','workspace.css','project-preview.js','project-file.js','project-io.js'):
             self.assertRegex(assets.get(asset,''),r'^v=[^&]+',f'Workspace must load a versioned {asset}')
+
+    def test_standalone_builders_have_independent_entry_points(self):
+        for tool, other in [('catalog', 'package'), ('package', 'catalog')]:
+            folder = OUT / f'{tool}-builder'
+            page = folder / 'index.html'
+            with self.subTest(tool=tool):
+                doc = self.docs[page]
+                self.assertIn('authoring-page', page.read_text(encoding='utf-8'))
+                self.assertIn(f'../{other}-builder/', doc.links)
+                assets = {url.path: url.query for url in map(urlsplit, doc.links)
+                          if not url.scheme and url.path.endswith(('.css', '.js'))}
+                self.assertIn('app.js', assets)
+                for path, query in assets.items():
+                    digest = hashlib.sha256((folder / path).read_bytes()).hexdigest()[:16]
+                    self.assertEqual(query, 'v=' + digest, path)
+                for script in ('project-preview.js', 'project-file.js', 'project-io.js'):
+                    self.assertNotIn('../builder/' + script, assets)
 
     def test_homepage_features_office_and_windows_update(self):
         html=(OUT/'index.html').read_text()

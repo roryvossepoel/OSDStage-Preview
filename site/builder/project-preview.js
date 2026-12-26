@@ -44,6 +44,11 @@ function commit(key, state) {
     for (const item of sourceRemovals(state)) {
       if (BuilderComponents.isRepository(item.type)) D.removeComponent(project.parts, item);
     }
+    if(project.reconnectCatalog && state.source !== 'builtin'){
+      // Bind the retained IDs only after the user explicitly connected a fresh catalog.
+      if(project.parts.apps)project.parts.apps.catalog=state.catalog;
+      project.reconnectCatalog=false;
+    }
     project.base = clone(state);
     Workspace.setSource(state.source === 'builtin' ? '' : state.catalog);
     appPicker?.close();
@@ -74,6 +79,8 @@ function announceAddition(items) {
 function sidebar() {
   Workspace.render();
   const items = Workspace.presentSelections(D.selections(project)), list = byId('selection-list');
+  byId('project-reconnect').hidden=!project.reconnectCatalog;
+  byId('project-builtin-only').hidden=!project.reconnectCatalog||DeploymentProject.hasPackages(project.parts);
   const reviewing = page === 'review', choosing = page === 'home';
   byId('cart-foundation').textContent = foundationConfirmed ? 'Configured' : foundationDraft ? 'Changes pending' : 'Default settings';
   byId('cart-repository').textContent = Workspace.connectionLabel();
@@ -171,6 +178,7 @@ function updateCards() {
 }
 
 function reviewIssue(issue) {
+  if(issue==='Reconnect your catalog to validate the imported selections.')return '<li>'+h(issue)+' <a href="'+link('repository')+'">Open Content sources</a></li>';
   const type = D.types.find(key => issue.startsWith(D.title(key) + ' · '));
   if (type) return '<li>' + h(issue) + ' <a href="' + link(type) + '">Edit ' + h(D.title(type)) + '</a></li>';
   const settings = !issue.startsWith('Apps ·') && !issue.startsWith('Add a component');
@@ -181,6 +189,7 @@ function reviewIssue(issue) {
 function renderReview() {
   const out = WorkspaceCode.build(project, appPicker?.catalogRows), feedback = byId('review-help');
   out.issues.push(...Workspace.reviewIssues(project));
+  if(project.reconnectCatalog)out.issues=['Reconnect your catalog to validate the imported selections.'];
   const empty = D.selections(project).length === 0;
   const unavailable = empty || out.issues.length > 0;
   byId('review-intro').hidden = empty;
