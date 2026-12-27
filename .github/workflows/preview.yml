@@ -33,7 +33,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: roryvossepoel/OSDStage
-          ref: 416b4ee2477708f6eec3149dd3564e37d76f315c
+          ref: 48351e8893651d07c2e584351172c6f803455f55
           path: module
           persist-credentials: false
 
