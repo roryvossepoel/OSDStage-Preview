@@ -163,7 +163,7 @@ const BuilderCore = (() => {
  const knownDriverClasses=Object.freeze(['Extension','Firmware','Networking','OtherHardware','Printers','Sound','Storage','System','Video']);
  const malformedUnicode=/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
  function validateTaskbarMode(s){
-  if(own(s,'taskbarPinMode')&&s.taskbarPinMode!=='Initial')throw Error('Only initial taskbar pins are supported. Remove and re-add the Taskbar component.');
+  if(own(s,'taskbarPinMode')&&s.taskbarPinMode!=='Initial')throw Error('Only initial taskbar pins are supported.');
  }
  function validatePins(rows){
   if(!Array.isArray(rows))throw Error('Pins must be an array.');
@@ -528,17 +528,21 @@ const BuilderCore = (() => {
  function inputRef(p){return /^[a-z]:\\/i.test(p)?p:{raw:`(Join-Path ${filesRoot} ${ps(p)})`}}
  function requiredFiles(s,apps){let a=[];const add=(path,purpose)=>a.push({path,purpose});if(s.moduleSource==='local')add(s.modulePath,'Local module');if(selected(s,apps).some(x=>x.Id==='Microsoft365Apps')&&s.officeMode==='xml')add(s.officeXmlPath,'Office configuration');if(s.wifi&&s.wifiMode==='xml')add(s.wifiPath,'Wi-Fi profile');s.certificates.forEach(x=>add(x.path,'Public certificate'));orderedFileOperations(s).filter(x=>x.action==='Copy').forEach(x=>add(x.source,'File to copy'));if(s.associationXml)add(s.associationXml,'Default associations XML');if(s.startEnabled&&s.startMode==='json')add(s.startJson,'Start pins JSON');return a;}
  function pinValue(rows){return {raw:'@('+rows.map(r=>'@{ '+r.kind+' = '+ps(r.value)+' }').join(', ')+')'}}
- function validateExtra(s,apps){const e=[],add=(step,message)=>e.push({step,message}),chosen=selected(s,apps),office=chosen.some(app=>app.Id==='Microsoft365Apps');
+ function validateExtra(s,apps){const e=[],add=(step,message,compatibility)=>e.push(compatibility?{step,message,compatibility}:{step,message}),chosen=selected(s,apps),office=chosen.some(app=>app.Id==='Microsoft365Apps');
   for(const dotnet of chosen.filter(app=>isRuntimeApp(app.Id))){
    const channels=supportedDotNetChannels(dotnet),value=s.appOptions[dotnet.Id]?.channel;
    const requested=typeof value==='string'?value.split('+'):[];
-   if(!requested.length||requested.length!==new Set(requested).size||!requested.every(channel=>channels.includes(channel)))add(1,channels.length
+   const unique=requested.length>0&&requested.length===new Set(requested).size;
+   // Known channels may expire between saving and opening a project. A
+   // retired channel can be edited but still blocks script generation.
+   const known=unique&&requested.every(channel=>dotnet.Channels.includes(channel)||['8.0','9.0','10.0','11.0'].includes(channel));
+   if(!unique||!requested.every(channel=>channels.includes(channel)))add(1,channels.length
     ? dotnet.DisplayName+': .NET '+value+' is unavailable. Choose a supported channel ('+channels.join(', ')+').'
-    : 'No .NET channel in this version of OSDStage is still supported.');
+    : 'No .NET channel in this version of OSDStage is still supported.',known?'runtime':null);
   }
   if(office&&s.officeMode!=='xml'){
    const legacy=officeLegacyOptions(s);
-   if(legacy.length)add(1,officeLegacyMessage(legacy));
+   if(legacy.length)add(1,officeLegacyMessage(legacy),'office');
    if(s.officeShared&&s.officeDevice)add(1,'Office: shared computer and device-based licensing cannot be combined.');
    if(!s.officeLanguages.length||s.officeLanguages.some(id=>!officeLanguageIds.has(id)))add(1,'Choose at least one valid Office language.');
    if(s.officeExclude.some(id=>!OFFICE_EXCLUDED_APPS.includes(id)))add(1,'Choose supported Office apps.');

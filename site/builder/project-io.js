@@ -35,20 +35,32 @@
     status.textContent=text;
     status.hidden=false;
   }
-  function summary(input){
-    const selections=D.selections(input),base=BuilderScopes.baseState(input.base);
+  function summary(input,opening=false){
+    const selections=F.review(input),base=BuilderScopes.baseState(input.base);
     const version=base.moduleSource==='local'?'Local module':base.moduleVersion==='current'?'Current from PowerShell Gallery':'Version '+base.moduleVersion;
     paragraph(version+' · Final action: '+base.final);
     if(selections.length){
       const details=document.createElement('details'),label=document.createElement('summary'),list=document.createElement('ul');
-      label.textContent=selections.length+(selections.length===1?' component':' components');
+      const count=selections.filter(item=>item.problem||item.pending).length;
+      label.textContent=(selections.length-count)+' ready'+(count?' · '+count+(count===1?' requires':' require')+' attention':'');
+      details.open=opening||count>0;
+      list.className='project-checklist';
       for(const item of selections){
-        const line=document.createElement('li');
-        line.textContent=item.name+' · '+item.detail;
+        const line=document.createElement('li'),title=document.createElement('span'),state=document.createElement('strong');
+        title.textContent=item.name+(item.version?' '+item.version:'');
+        state.textContent=item.pending||(item.problem?'Needs attention':'Ready');
+        if(item.problem||item.pending)line.className='needs-attention';
+        line.append(title,state);
+        if(item.problem||item.type!=='builtin'){
+          const reason=document.createElement('small');
+          reason.textContent=item.problem||item.detail;
+          line.append(reason);
+        }
         list.append(line);
       }
       details.append(label,list);
       description.append(details);
+      if(count)paragraph('You can keep editing and saving this project. Resolve the items above before generating PowerShell.');
     }else paragraph('Foundation settings only.');
   }
   byId('save-project').onclick=()=>{
@@ -107,7 +119,7 @@
       const incoming=F.open(text);
       setup('Review project','Open project');
       paragraph(incoming.name);
-      summary(incoming.project);
+      summary(incoming.project,true);
       for(const note of incoming.notes)paragraph(note);
       paragraph('Opening replaces the current deployment, including unsaved changes. Review all settings and the generated script before using it.');
       confirm.onclick=()=>restore(incoming);

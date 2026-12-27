@@ -76,9 +76,41 @@ function announceAddition(items) {
   say((items.length === 1 ? items[0].name : items.length + ' items') + ' added to your deployment.');
 }
 
+function renderAttention(items) {
+  const panel=byId('project-attention'),list=panel.querySelector('ul');
+  panel.hidden=!items.some(item=>item.problem);
+  list.replaceChildren();
+  items.forEach((item,index)=>{
+    if(!item.problem)return;
+    const row=document.createElement('li'),text=document.createElement('div'),title=document.createElement('strong');
+    title.textContent=item.name+(item.version?' '+item.version:'');
+    text.append(title,document.createTextNode(item.problem));
+    row.append(text);
+    function action(label,onClick){
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='project-action';
+      button.textContent=label;
+      button.setAttribute('aria-label',label+' · '+title.textContent);
+      button.onclick=()=>onClick(button);
+      row.append(button);
+    }
+    if(item.fix==='edit')action('Edit',button=>appPicker.open(item.type,item.id,button));
+    if(item.fix==='foundation')action('Review Foundation',()=>{
+      if(page==='start')byId('foundation-title').focus();
+      else location.hash=link('start');
+    });
+    if(item.fix==='pins')action('Use initial pins',()=>{
+      commit('taskbar',{...project.parts.taskbar,taskbarPinMode:'Initial'});
+    });
+    action('Remove',()=>requestSelectionRemoval(item,index));
+    list.append(row);
+  });
+}
+
 function sidebar() {
   Workspace.render();
-  const items = Workspace.presentSelections(D.selections(project)), list = byId('selection-list');
+  const items = Workspace.presentSelections(DeploymentProject.review(project)), list = byId('selection-list');
   byId('project-reconnect').hidden=!project.reconnectCatalog;
   byId('project-builtin-only').hidden=!project.reconnectCatalog||DeploymentProject.hasPackages(project.parts);
   const reviewing = page === 'review', choosing = page === 'home';
@@ -92,13 +124,15 @@ function sidebar() {
   const signature = JSON.stringify(items);
   if (lastSelections === signature) return;
   lastSelections = signature;
+  renderAttention(items);
   byId('selection-count').textContent = count;
   list.hidden = !items.length;
   byId('selection-empty').hidden = !!items.length;
   const scrollTop = list.scrollTop;
   list.innerHTML = items.map((item, index) => {
-    const label = '<div class="selection-label"><strong>' + h(item.name) + '</strong><small>' + h(item.detail) + '</small></div>';
-    const edit = item.editable
+    const detail=item.problem?(item.version?item.version+' · ':'')+'Needs attention':item.detail;
+    const label = '<div class="selection-label"><strong>' + h(item.name) + '</strong><small>' + h(detail) + '</small></div>';
+    const edit = item.editable && item.fix!=='pins'
       ? '<button type="button" class="selection-icon-button selection-edit-action" data-edit="' + index + '" aria-haspopup="dialog" aria-label="Edit ' + h(item.name) + '" title="Edit ' + h(item.name) + '"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 5 4 4M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15l-1 5Z"/></svg></button>'
       : '';
     const remove='<button type="button" class="selection-icon-button part-remove" data-remove-item="' + index + '" aria-haspopup="dialog" aria-label="Remove ' + h(item.name) + '" title="Remove ' + h(item.name) + '"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button>';

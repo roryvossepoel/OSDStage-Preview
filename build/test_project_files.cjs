@@ -91,3 +91,90 @@ test('refuses wrong formats, duplicate fields, invalid types and unknown setting
   assert.throws(()=>P.open(JSON.stringify(data)),undefined,String(change));
  }
 });
+
+const earlierProject=fs.readFileSync(path.join(__dirname,'fixtures','legacy-runtime.osdstage.json'),'utf8');
+const runtime='DotNetStandaloneRuntime';
+function setDate(iso){
+ context.Date=class extends Date { constructor(...args){super(...(args.length?args:[iso]));} };
+}
+test('support dates are rechecked on open and only an explicit edit changes the saved channel',t=>{
+ t.after(()=>{context.Date=Date;});
+ setDate('2026-10-10T12:00:00Z');
+ const {project}=P.open(earlierProject);
+ assert.equal(W.build(project).issues.length,0);
+ assert.equal(P.review(project).filter(item=>item.problem).length,0);
+ const file=save(project);
+ setDate('2026-12-27T12:00:00Z');
+ const reopened=P.open(file).project;
+ assert.equal(P.review(reopened).length,5);
+ assert.equal(P.review(reopened).filter(item=>item.problem).length,1);
+ assert.equal(P.review(reopened).find(item=>item.problem).version,'8.0');
+ assert.equal(W.build(reopened).code,'');
+ assert.deepEqual(JSON.parse(save(reopened)).components,JSON.parse(file).components);
+ reopened.parts.apps.appOptions[runtime].channel='10.0';
+ assert.equal(P.review(reopened).filter(item=>item.problem).length,0);
+ roundTrip(reopened);
+});
+test('multiple recoverable choices stay blocked until the last conflict is resolved',t=>{
+ t.after(()=>{context.Date=Date;});
+ setDate('2026-12-27T12:00:00Z');
+ const data=JSON.parse(earlierProject),settings=data.components[0].settings;
+ settings.appOptions[runtime].channel='8.0+10.0';
+ settings.officeRemoveMsi=true;
+ settings.appOptions['7Zip'].architecture='arm64';
+ const project=load(P.open(JSON.stringify(data)).project),apps=project.parts.apps;
+ assert.equal(apps.appOptions[runtime].channel,'8.0+10.0');
+ assert.equal(apps.officeRemoveMsi,true);
+ assert.equal(apps.appOptions['7Zip'].architecture,'arm64');
+ for(const [left,edit] of [
+   [3,()=>apps.appOptions[runtime].channel='10.0'],
+   [2,()=>apps.officeRemoveMsi=false],
+   [1,()=>apps.appOptions['7Zip'].architecture='x64']
+ ]){
+   assert.equal(P.review(project).filter(item=>item.problem).length,left);
+   assert.equal(W.build(project).code,'');
+   edit();
+ }
+ roundTrip(project);
+});
+test('a known retired built-in remains removable and its options still require validation',t=>{
+ const index=APPS.findIndex(app=>app.Id==='7Zip'),[app]=APPS.splice(index,1);
+ t.after(()=>APPS.splice(index,0,app));
+ const data=JSON.parse(earlierProject),apps=data.components[0].settings;
+ apps.appOptions[runtime].channel='10.0';
+ const project=load(P.open(JSON.stringify(data)).project);
+ assert.equal(P.review(project).find(item=>item.id==='7Zip').fix,'remove');
+ assert.equal(W.build(project).code,'');
+ apps.appOptions['7Zip'].architecture='bad';
+ assert.throws(()=>P.open(JSON.stringify(data)));
+});
+test('unsupported taskbar policy preserves validated pins and explicit module pins stay unchanged',()=>{
+ const taskbar={taskbarPinMode:'Enforced',taskbarPins:[{kind:'desktopAppId',value:'Example'}]};
+ const project=load({parts:{taskbar,updates:{drivers:true,driverClasses:'Firmware',driverClassMode:'exclude'}},
+   base:{moduleVersion:'1.0.0'}});
+ assert.equal(P.review(project).find(item=>item.type==='taskbar').fix,'pins');
+ assert.equal(P.review(project).find(item=>item.type==='updates').fix,'foundation');
+ assert.equal(project.base.moduleVersion,'1.0.0');
+ assert.equal(project.parts.taskbar.taskbarPinMode,'Enforced');
+ assert.equal(W.build(project).code,'');
+ project.base.moduleVersion='current';
+ assert.equal(W.build(project).code,'');
+ project.parts.taskbar.taskbarPinMode='Initial';
+ assert.match(W.build(project).code,/desktopAppId = 'Example'/);
+ roundTrip(project);
+ assert.throws(()=>save({parts:{taskbar:{...taskbar,taskbarPinMode:'Invalid'}}}));
+ assert.throws(()=>save({parts:{taskbar:{...taskbar,taskbarPins:[{kind:'bad',value:'Example'}]}}}));
+});
+test('a recognized conflict cannot conceal malformed settings or unrecognized components',()=>{
+ for(const change of [
+  ...['','8','99.0','8.0+8.0','8.0+99.0','8.0+',8,null].map(value=>s=>s.appOptions[runtime].channel=value),
+  s=>s.appOptions[runtime].architecture='invalid',s=>s.appOptions['7Zip'].architecture='invalid',
+  s=>s.officeLanguages=['not-a-language'],s=>s.officeRemoveMsi='true',
+  s=>s.appOptions[runtime].extra=true,s=>{s.selected.push('NotAnApp');s.appOptions.NotAnApp={};},
+  s=>{s.selected.push('DotNetRuntime');s.appOptions.DotNetRuntime={architecture:'x64'};}
+ ]){
+  const data=JSON.parse(earlierProject);
+  change(data.components[0].settings);
+  assert.throws(()=>P.open(JSON.stringify(data)),undefined,String(change));
+ }
+});

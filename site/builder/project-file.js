@@ -61,23 +61,36 @@ const DeploymentProject = (() => {
     return {...pick(s,appFields(s.selected)),
       appOptions:Object.fromEntries(s.selected.map(id=>[id,s.appOptions[id]]))};
   }
+  function singleApp(input,id){
+    return S.appState({...input,selected:[id],source:'builtin',repoSelected:[],repoItems:[]});
+  }
   function validateApps(data){
     requireValue(object(data)&&Array.isArray(data.selected)&&Array.isArray(data.repoSelected));
     shape(data,appFields(data.selected),'application settings');
     const {selected,repoSelected,appOptions}=data;
-    requireValue(selected.length+repoSelected.length>0&&repoSelected.length<=500&&selected.length<=APPS.length);
+    requireValue(selected.length+repoSelected.length>0&&repoSelected.length<=500&&selected.length<=Object.keys(defaults.appOptions).length);
     for(const ids of [selected,repoSelected]){
       requireValue(ids.every(validID)&&new Set(ids.map(id=>id.toLowerCase())).size===ids.length,'Duplicate or invalid application IDs.');
     }
     shape(appOptions,selected,'application options');
     for(const id of selected){
-      requireValue(APPS.some(a=>a.Id===id)&&Object.hasOwn(defaults.appOptions,id),'A selected app is no longer supported. No selections have been removed.');
+      // Only accept IDs with a known option schema. The old combined .NET
+      // selector was never a project component and would expand implicitly.
+      requireValue(id!=='DotNetRuntime'&&Object.hasOwn(defaults.appOptions,id),'Unrecognized application in this project.');
       shape(appOptions[id],Object.keys(defaults.appOptions[id]),id);
     }
     const s=S.appState(C.importSettings({schemaVersion:2,...data},APPS));
-    // Only a freshly connected catalog can validate the custom package IDs.
-    if(selected.length)requireValue(!S.validateApps({...s,source:'builtin',repoSelected:[]},APPS,'x64').length,
-      'Review the selected application settings in the original project. They are incompatible with this Builder.');
+    // Keep retired choices editable without letting one recoverable error
+    // mask a malformed option on the same app or another selection.
+    for(const id of selected){
+      // A retired app with a known option schema still needs full input
+      // validation. Never pass this validation-only record to the generator.
+      const contract=APPS.find(a=>a.Id===id)||
+        {Id:id,DisplayName:id,Architectures:['x64'],Channels:[],ChannelSupportEndDates:{}};
+      const errors=S.validateApps(singleApp(s,id),[contract],'x64');
+      requireValue(errors.every(e=>['runtime','office','architecture'].includes(e.compatibility)),
+        'Invalid application settings for '+id+'. Check the source project.');
+    }
     s.source=repoSelected.length?(selected.length?'both':'repository'):'builtin';
     return s;
   }
@@ -89,10 +102,14 @@ const DeploymentProject = (() => {
     requireValue(Object.hasOwn(B.definitions,id)&&!B.definitions[id].legacy,'This Builder cannot restore one of the components. Nothing was removed.');
     const title=D.title(id);
     shape(data,fields(id),title);
+    // Validate the pin list independently of the retired policy. Preserve the
+    // original mode until the user explicitly opts into initial pins.
+    const enforced=id==='taskbar'&&data.taskbarPinMode==='Enforced';
+    const checked=enforced?{...data,taskbarPinMode:'Initial'}:data;
     if(B.isRepository(id)){
       requireValue(typeof data.repositoryIds==='string'&&C.list(data.repositoryIds).length<=500&&C.list(data.repositoryIds).every(validID));
     }else{
-      const input={schemaVersion:2,...data};
+      const input={schemaVersion:2,...checked};
       for(const [field,keys] of Object.entries(rowFields))if(Object.hasOwn(data,field)){
         requireValue(Array.isArray(data[field]));
         for(const row of data[field])shape(row,keys,title);
@@ -108,14 +125,50 @@ const DeploymentProject = (() => {
       C.importSettings(input,APPS);
       if(data.fileOperations)data.fileOperations=data.fileOperations.map(({order,...op})=>({...op,_order:order}));
     }
-    const normalized=B.state(id,data);
+    const normalized=B.state(id,checked);
     for(const field of ['startEnabled','taskbarEnabled','inboxEnabled','wifi','updates']){
       if(Object.hasOwn(data,field))requireValue(data[field]===true,'Invalid component state.');
     }
     if(id==='variables')requireValue(!data.appendPath,'Use the Extend PATH component for directory additions.');
     const errors=B.validate(id,normalized).filter(e=>!(id==='wifi'&&C.hasInlineWifiPassword(normalized)&&e.message.startsWith('Enter a Wi-Fi password')));
     requireValue(!errors.length,title+' has invalid or unsupported settings. Check the source project.');
+    if(enforced)normalized.taskbarPinMode=data.taskbarPinMode;
     return pick(normalized,B.definitions[id].keys);
+  }
+  // Derive the review from the current choices and support dates. Never
+  // persist a readiness flag or trust one from a file.
+  function review(project){
+    const {parts,base}=project;
+    return D.selections(project).map(item=>{
+      const {id,type}=item;
+      const builtin=type==='builtin';
+      const state=builtin?singleApp(parts.apps,id):parts[type];
+      if(project.reconnectCatalog&&(type==='repo'||B.isRepository(type))){
+        return {...item,pending:'Reconnect catalog'};
+      }
+      if(type==='wifi'&&C.hasInlineWifiPassword(state)&&!state.wifiPassword){
+        return {...item,pending:'Re-enter password'};
+      }
+      if(type==='taskbar'&&state.taskbarPinMode==='Enforced'){
+        return {...item,problem:'Enforced pins are no longer supported. Initial pins keep your list and allow later changes.',fix:'pins'};
+      }
+      if(builtin){
+        if(!item.editable)return {...item,problem:'This app is no longer in the built-in collection.',fix:'remove'};
+        const errors=S.validateApps(state,APPS,'x64');
+        if(errors.length){
+          const version=C.isRuntimeApp(id)?state.appOptions[id].channel:'';
+          const problem=errors.map(e=>e.compatibility==='runtime'?
+            'No longer supported. Choose a supported .NET version.':e.message).join(' ');
+          return {...item,version,problem,fix:'edit'};
+        }
+      }
+      if(C.isLegacyGallery(base)&&type!=='repo'&&(builtin||!B.validate(type,state).length)){
+        const commands=builtin?C.commands(state,APPS,'stage'):B.commands(type,state);
+        const reason=C.moduleCompatibilityIssue(base,C.requiredModuleParameters(commands));
+        if(reason)return {...item,problem:reason,fix:'foundation'};
+      }
+      return item;
+    });
   }
   function toData(project,name){
     requireValue(validName(name),'Use a project name of 1 to 80 characters without file path symbols.');
@@ -208,5 +261,5 @@ const DeploymentProject = (() => {
     }
     return toData({base:{moduleSource:'gallery',moduleVersion,final:finalAction,cache:'OSDCloud',cleanup:'OnSuccess',preventSleep:true},parts},old.name);
   }
-  return {serialize,open,hasPackages,maxBytes,validName};
+  return {serialize,open,review,hasPackages,maxBytes,validName};
 })();

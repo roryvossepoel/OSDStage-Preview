@@ -132,3 +132,89 @@ test('Deployment Builder downloads editable choices and restores the same script
   await page.locator('#project-cancel').click();
   assert.deepEqual(errors,[]);
 });
+
+test('Expired runtime stays editable and blocks PowerShell until explicitly replaced or removed',async t => {
+  const {page,errors} = await openBuilder(t);
+  await page.clock.setFixedTime(new Date('2026-12-27T12:00:00Z'));
+  const file = await fs.readFile(path.join(__dirname,'fixtures','legacy-runtime.osdstage.json'));
+  const attention = page.locator('#project-attention');
+  const channel = page.locator('#app-dialog[open] [data-field="appOptions.DotNetStandaloneRuntime.channel"]');
+  const edit = attention.getByRole('button',{name:/^Edit\b/});
+  const code = page.locator('#review-code');
+  const checkOtherChoices = script => {
+    assert.match(script,/Add-OSDStage7Zip/);
+    assert.match(script,/Add-OSDStageMicrosoft365Apps/);
+    assert.match(script,/AutoAcceptSsoPermission/);
+    assert.match(script,/Add-OSDStageWindowsUpdate -IncludeDrivers/);
+  };
+  async function openAndReview() {
+    await page.locator('#project-confirm').click();
+    await attention.waitFor();
+    assert.match(await attention.textContent(),/8\.0/);
+    assert.equal(await code.textContent(),'');
+    await page.locator('#foundation-continue').click();
+    await page.locator('#repository-continue').click();
+    await page.locator('#review-step').click();
+    await page.locator('#review-view').waitFor();
+    assert(await attention.isVisible());
+    assert.equal(await code.textContent(),'');
+    for (const id of ['copy-script','download-script']) {
+      const action = page.locator('#'+id);
+      assert(await action.isHidden());
+      assert(await action.evaluate(el=>el.onclick===null));
+    }
+  }
+
+  await page.locator('#base-final').selectOption('Shutdown');
+  await page.setViewportSize({width:320,height:740});
+  await selectProject(page,file);
+  const summary = await page.locator('#project-description').textContent();
+  assert.match(summary,/4 ready · 1 requires attention/);
+  assert.match(summary,/\.NET Runtime.*8\.0/);
+  for (const selector of ['#project-dialog','#project-dialog .dialog-body']) {
+    assert(await page.locator(selector).evaluate(el=>el.scrollWidth<=el.clientWidth+1),selector+' fits on mobile');
+  }
+  await page.locator('#project-cancel').click();
+  assert.equal(await page.locator('#base-final').inputValue(),'Shutdown');
+  assert(await attention.isHidden());
+  await selectProject(page,file);
+  await page.locator('#project-confirm').click();
+  await attention.waitFor();
+  assert(await attention.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'attention panel fits on mobile');
+
+  // Saving an unfinished project must retain the old choice, even after cancelling an edit.
+  await page.setViewportSize({width:1366,height:900});
+  await edit.click();
+  assert.equal(await channel.inputValue(),'8.0');
+  assert(await page.locator('#app-save').isDisabled());
+  await channel.selectOption('10.0');
+  await page.locator('#app-cancel').click();
+  await page.locator('#save-project').click();
+  const downloading = page.waitForEvent('download');
+  await page.locator('#project-confirm').click();
+  const saved = await fs.readFile(await (await downloading).path());
+  const apps = JSON.parse(saved.toString('utf8')).components.find(c=>c.id==='apps').settings;
+  assert.equal(apps.appOptions.DotNetStandaloneRuntime.channel,'8.0');
+
+  await selectProject(page,saved);
+  await openAndReview();
+  await edit.click();
+  assert.equal(await channel.inputValue(),'8.0');
+  await channel.selectOption('10.0');
+  await page.locator('#app-save').click();
+  await page.locator('#review-output').waitFor();
+  assert(await attention.isHidden());
+  assert.match(await code.textContent(),/Add-OSDStageDotNetRuntime/);
+  checkOtherChoices(await code.textContent());
+
+  // Reopening the older file must invalidate the script that was just generated.
+  await selectProject(page,file);
+  await openAndReview();
+  await attention.getByRole('button',{name:/^Remove\b/}).click();
+  await page.locator('#selection-remove-accept').click();
+  await page.locator('#review-output').waitFor();
+  assert(await attention.isHidden());
+  assert.doesNotMatch(await code.textContent(),/Add-OSDStageDotNetRuntime/);
+  checkOtherChoices(await code.textContent());
+  assert.deepEqual(errors,[]);
+});

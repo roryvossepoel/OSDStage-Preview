@@ -5,7 +5,7 @@
 <link id="home-style" rel="stylesheet" href="../builders/builders-home.css?v=guided-1">
 <link rel="stylesheet" href="../builders/project.css?v=output-folders-1">
 <link rel="stylesheet" href="../assets/catalog-ui.css">
-<link rel="stylesheet" href="workspace.css?v=49">
+<link rel="stylesheet" href="workspace.css?v=50">
 <script defer src="../assets/site.js"></script></head><body class="builder-page builders-home-page workspace-preview-page workspace-landing-page"><a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header"><div class="nav-wrap"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">▰</span>OSDStage</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="nav-icon-menu" d="M4 6h16M4 12h16M4 18h16"/><path class="nav-icon-close" d="m6 6 12 12M6 18 18 6"/></svg></button><div class="nav-panel" id="site-navigation"><nav class="site-nav" aria-label="Main navigation"><a href="../get-started.html">Get started</a><a href="#/start" aria-current="page" data-workspace-nav="builder">Builder</a><a href="../guides.html" data-documentation-link>Documentation</a></nav><a class="github-link" href="https://github.com/roryvossepoel/OSDStage">GitHub</a></div></div></header><main id="main" tabindex="-1">
   <div class="workspace-intro-row">
@@ -62,6 +62,10 @@
   </div>
   <div id="project-import-status" role="status" hidden></div>
   <div id="project-reconnect" hidden>Reconnect your catalog in <a href="#/repository">Content sources</a> to check the imported package IDs. <button type="button" id="project-builtin-only" hidden>Continue with built-in content only</button></div>
+  <section id="project-attention" aria-labelledby="project-attention-title" hidden>
+    <strong id="project-attention-title">Resolve before generating PowerShell</strong>
+    <ul></ul>
+  </section>
   <div class="project-columns workspace-single" id="workspace-columns" hidden>
     <section id="foundation-view" class="project-content" aria-labelledby="foundation-title" tabindex="-1">
       <header class="foundation-heading">

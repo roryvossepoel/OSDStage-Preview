@@ -40,7 +40,7 @@ const BuilderScopes=(()=>{
   if(target)for(const app of C.selected(s,apps)){
    const value=app.Id==='Microsoft365Apps'?(s.officeMode==='xml'?'':s.officeArchitecture):s.appOptions[app.Id]?.architecture;
    if(value&&!architectureCompatible(value,target)&&!errors.some(e=>e.message===app.DisplayName+': invalid Architecture.')){
-    errors.push({step:1,message:app.DisplayName+': '+String(value).split('+').filter(arch=>!architectureCompatible(arch,target)).map(arch=>arch==='arm64'?'ARM64':arch).join(', ')+' is not compatible with this '+target+' deployment. Choose a compatible architecture.'});
+    errors.push({step:1,compatibility:'architecture',message:app.DisplayName+': '+String(value).split('+').filter(arch=>!architectureCompatible(arch,target)).map(arch=>arch==='arm64'?'ARM64':arch).join(', ')+' is not compatible with this '+target+' deployment. Choose a compatible architecture.'});
    }
   }
   return errors;
