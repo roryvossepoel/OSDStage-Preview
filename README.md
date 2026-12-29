@@ -12,6 +12,14 @@ The [preview workflow](.github/workflows/preview.yml) uses this repository's web
 
 Preview has its own GitHub Pages environment and domain. There is no scheduled sync. Changes in either repository stay on its own website until explicitly transferred.
 
+## Maintain project compatibility
+
+The deployment Builder reads project formats 1, 2 and 3. Format 1 migrates to format 2. Saving uses format 2 unless package versions and hashes are included, in which case it uses format 3. Opening a file never overwrites it.
+
+- Classify each new field as a saved choice or a transient value. Keep secrets and approvals out of project files.
+- For a change to the stored structure, keep the existing readers in [project-file.js](site/builder/project-file.js). Give the new format its own reader and explicitly map older settings to the historical behavior. Reject unsupported fields and future formats before replacing the current deployment.
+- Keep the [historical samples](build/fixtures/project-history/) and their expected scripts as regression inputs. Add a sample for a new format. Run `node --test build/test_project_files.cjs build/test_project_browser.cjs` against the built site and review any difference in generated PowerShell.
+
 ## Publish approved changes
 
 After approval, start a short-lived branch from the latest `OSDStage/main`. Compare the approved preview commit with the last preview commit synchronized with production. Apply only the reviewed changes in `site/` and the relevant website build and test files in `build/`. Check additions, edits and deletions against any changes already made in production.

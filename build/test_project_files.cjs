@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const root=path.resolve(__dirname,'..');
-const files=['site/builders/apps.js','site/builders/core.js','site/builders/scopes.js','site/builders/components.js','site/builders/project-model.js','site/builder/workspace-code.js'];
-const context=vm.createContext({console,URL,TextEncoder,TextDecoder,Date});
+const files=['site/builders/apps.js','site/builders/core.js','site/builders/scopes.js','site/builders/components.js','site/builders/project-model.js','site/builder/workspace-code.js','site/builder/repository-engine.js'];
+const context=vm.createContext({console,URL,TextEncoder,TextDecoder,Date,structuredClone});
 for(const f of files)vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),context,{filename:f});
 const evaluate=s=>vm.runInContext(s,context);
 vm.runInContext(fs.readFileSync(path.join(root,'site/builder/project-file.js'),'utf8'),context)
@@ -307,4 +307,82 @@ test('legacy imports keep working without a comparison, and newer records fail c
   const file=packageData(); change(file);
   assert.throws(()=>P.open(JSON.stringify(file)),undefined,String(change));
  }
+});
+
+// Before changing a stored field, add an explicit migration. The old format
+// and its expected scripts are historical inputs, not generated test data.
+const historyFile=name=>fs.readFileSync(path.join(__dirname,'fixtures','project-history',name),'utf8');
+for(const v of [1,2,3])test('format '+v+' retains its PowerShell before and after saving a new copy',()=>{
+ const original=historyFile('v'+v+'.osdstage.json');
+ const expected=historyFile('v'+v+'.powershell.txt').replaceAll('\r\n','\n');
+ const {project}=P.open(original);
+ const saved=save(project),copy=P.open(saved).project;
+ assert.equal(JSON.parse(saved).schemaVersion,v===1?2:v);
+ for(const current of [project,copy]){
+  const rows=v===3?packageRows():[];
+  if(v===3){
+   assert(current.reconnectCatalog);
+   assert.equal(W.build(current,rows).code,'');
+   assert.deepEqual(JSON.parse(JSON.stringify(current.packages)),JSON.parse(original).packages);
+   assert(P.comparePackages(current,rows).every(p=>p.status==='unchanged'));
+   current.reconnectCatalog=false;
+   current.base.source='both';
+   current.base.catalog=current.parts.apps.catalog='https://catalog.test/catalog.json';
+   current.parts.apps.repoItems=rows.filter(p=>p.type==='App');
+  }
+  const result=W.build(current,rows);
+  assert.equal(result.issues.length,0,JSON.stringify(result.issues));
+  assert.equal(result.code.replaceAll('\r\n','\n'),expected);
+ }
+});
+
+test('each new component and app option requires an explicit project format decision',()=>{
+ const schema=P.projectFields(),excluded=['wifiPassword','allowRegistryFallback','repositorySkipRefresh'];
+ const components=Object.fromEntries(Object.entries(B.definitions).filter(([,d])=>!d.legacy)
+  .map(([id,d])=>[id,Array.from(d.keys).filter(k=>!excluded.includes(k)).sort()]));
+ const options=Object.fromEntries(Object.entries(C.defaults().appOptions)
+  .filter(([id])=>id!=='DotNetRuntime').map(([id,o])=>[id,Object.keys(o).sort()]));
+ for(const [kind,actual] of Object.entries({components,options})){
+  const declared=Object.fromEntries(Object.entries(schema[kind]).map(([id,keys])=>[id,keys.sort()]));
+  assert.deepEqual(declared,actual,'Classify new '+kind+' as transient or add a format migration with historical defaults.');
+ }
+});
+
+test('older files use their recorded settings even if the form gains an optional field',t=>{
+ const old=B.definitions.updates.keys;
+ B.definitions.updates.keys=[...old,'futureChoice'];
+ t.after(()=>{B.definitions.updates.keys=old;});
+ const text=historyFile('v2.osdstage.json'),project=P.open(text).project;
+ assert.equal(W.build(project).code.replaceAll('\r\n','\n'),historyFile('v2.powershell.txt').replaceAll('\r\n','\n'));
+ const altered=JSON.parse(text);
+ altered.components.find(c=>c.id==='updates').settings.futureChoice=true;
+ assert.throws(()=>P.open(JSON.stringify(altered)),/unsupported fields/i);
+ assert.throws(()=>P.open(JSON.stringify({...altered,schemaVersion:4})),/needs a newer Builder/);
+});
+
+test('the byte limit replaces the standalone list cap only for validated project data',()=>{
+ const registry=Array.from({length:251},(_,i)=>({path:'HKLM:\\SOFTWARE\\Example',name:'Value'+i,
+  type:'DWord',view:'Registry64',value:String(i)}));
+ const project={parts:{registry:{registry}}};
+ assert.throws(()=>C.importSettings({schemaVersion:2,registry},APPS),/Invalid list/);
+ roundTrip(project);
+ const text=save(project);
+ for(const change of [r=>r.value=false,r=>r.script='invalid',r=>r.name='Value0']){
+  const data=JSON.parse(text);
+  change(data.components[0].settings.registry[250]);
+  assert.throws(()=>P.open(JSON.stringify(data)));
+ }
+});
+
+test('5 MiB limit counts UTF-8 bytes and allows a compact file that just fits',()=>{
+ const row={path:'HKLM:\\SOFTWARE\\Example',name:'Text',type:'String',view:'Registry64',value:''};
+ const project={parts:{registry:{registry:[row]}}};
+ const overhead=Buffer.byteLength(JSON.stringify(JSON.parse(save(project))));
+ row.value='é'.repeat(Math.floor((P.maxBytes-overhead)/2))+'x'.repeat((P.maxBytes-overhead)%2);
+ const text=save(project);
+ assert.equal(Buffer.byteLength(text),P.maxBytes);
+ assert.equal(P.open(text).project.parts.registry.registry[0].value,row.value);
+ assert.throws(()=>P.open(text+' '),/5 MiB/);
+ row.value+='x';
+ assert.throws(()=>save(project),/exceeds 5 MiB/);
 });

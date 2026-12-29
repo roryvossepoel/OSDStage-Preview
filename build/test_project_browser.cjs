@@ -77,6 +77,7 @@ test('Deployment Builder downloads editable choices and restores the same script
   assert.match(code,/Add-OSDStageWindowsUpdate -IncludeDrivers/);
 
   await page.locator('#save-project').click();
+  assert.match(await page.locator('#project-dialog').innerText(),/5 MiB/);
   await page.locator('#project-name').fill('Lab deployment');
   const downloadEvent = page.waitForEvent('download');
   await page.locator('#project-confirm').click();
@@ -280,6 +281,46 @@ async function downloadProject(page){
   await page.locator('#project-confirm').click();
   return fs.readFile(await (await downloading).path());
 }
+
+test('a project with 251 registry values reopens with all values in order',async t=>{
+  const {page,errors}=await openBuilder(t);
+  const file=JSON.parse(await fs.readFile(path.join(__dirname,'fixtures','imported-paths.osdstage.json')));
+  const registry=Array.from({length:251},(_,i)=>({
+    path:'HKLM:\\SOFTWARE\\Example',name:'Value'+i,type:'DWord',view:'Registry64',value:String(i)
+  }));
+  file.components=[{id:'registry',settings:{registry}}];
+  await selectProject(page,Buffer.from(JSON.stringify(file)));
+  assert.equal(await page.locator('#project-file-error').textContent(),'');
+  await page.locator('#project-confirm').click();
+  const saved=await downloadProject(page);
+  assert.deepEqual(JSON.parse(saved).components,file.components);
+  await page.reload();
+  await selectProject(page,saved);
+  await page.locator('#project-confirm').click();
+  await page.locator('#foundation-continue').click();
+  await page.locator('#repository-continue').click();
+  const code=await review(page);
+  assert.equal(code.match(/\bAdd-OSDStageRegistryValue\b/g)?.length,registry.length);
+  assert.match(code,/Value250/);
+  assert.deepEqual(errors,[]);
+});
+
+test('a catalog version with an architecture label survives save and reconnect unchanged',async t=>{
+  const {page,errors}=await openBuilder(t);
+  const {packages}=await mockCatalog(page);
+  packages.SampleApp.Version='1.0 (x64)';
+  await connectCatalog(page);
+  await chooseCatalogItems(page);
+  const saved=await downloadProject(page);
+  assert.equal(JSON.parse(saved).packages.find(p=>p.id==='SampleApp').version,'1.0 (x64)');
+  await loadProjectCatalog(page,saved);
+  const list=page.locator('#package-review-list');
+  await list.locator('[data-comparison="unchanged"]').nth(1).waitFor();
+  assert.match(await list.innerText(),/1\.0 \(x64\)/);
+  assert.equal(await list.locator('input').count(),0);
+  assert.equal(await page.locator('#workspace-use').textContent(),'Done');
+  assert.deepEqual(errors,[]);
+});
 
 test('reconnecting requires explicit approval for each version or hash change and resets approval on rescan',async t=>{
   const {page,errors}=await openBuilder(t);

@@ -3,7 +3,10 @@
 const DeploymentProject = (() => {
   'use strict';
   const C=BuilderCore, S=BuilderScopes, B=BuilderComponents, D=Deployment;
-  const format='OSDStageProject', version=3, maxBytes=5*1024*1024;
+  const format='OSDStageProject', maxBytes=5*1024*1024;
+  // Formats 2 and 3 share one fixed set of fields. Only format 3 records
+  // package versions and hashes. Keep these contracts independent of the UI.
+  const formats=new Map([[1,upgradeV1],[2,readV2],[3,readV3]]);
   const baseFields=['moduleSource','moduleVersion','modulePath','cache','windowsPath','final','cleanup',
     'preventSleep','logDirectory','resultDirectory','logPath','resultPath'];
   const officeFields=['officeMode','officeFallback','officeXmlPath','officeVersion','officeRemoveMsi','officeAcceptEula',
@@ -12,7 +15,32 @@ const DeploymentProject = (() => {
   const appFields=selected=>['selected','repoSelected','appOptions',
     ...(selected.includes('Microsoft365Apps')?officeFields:[]),
     ...(selected.includes('MozillaFirefoxEnterprise')?['firefoxChannel','firefoxLanguage']:[])];
-  const fields=type=>B.definitions[type].keys.filter(k=>!['wifiPassword','allowRegistryFallback','repositorySkipRefresh'].includes(k));
+  // A new control must not silently change the meaning of an existing file.
+  // Keep the reader for each released format and migrate new options explicitly.
+  const componentFields={
+    wifi:['wifi','wifiMode','wifiPath','wifiSSID','wifiSecurity','wifiConnection','wifiHidden','wifiProfileName','wifiPasswordMode'],
+    'fast-startup':['registry'],'windows-sso':['registry'],'first-sign-in':['registry'],
+    'verbose-status':['registry'],'long-paths':['registry'],registry:['registry'],
+    variables:['variables','appendPath'],path:['appendPath'],services:['services'],
+    files:['fileOperations'],folders:['fileOperations'],
+    startmenu:['startEnabled','startMode','startApplyMode','startJson','startInlineJson','startPins'],
+    taskbar:['taskbarEnabled','taskbarPinMode','taskbarPins'],
+    associations:['associations','associationXml','associationInlineXml'],
+    features:['featuresEnable','featuresDisable'],capabilities:['capabilitiesAdd','capabilitiesRemove'],
+    inbox:['inboxEnabled','inboxMode','inboxRemove','inboxDiagnose'],
+    updates:['updates','drivers','driverClasses','driverClassMode','scanOnly','updateTimeout'],
+    certificates:['repositoryIds'],wallpaper:['repositoryIds'],lockscreen:['repositoryIds'],
+    fonts:['repositoryIds'],drivers:['repositoryIds'],scripts:['repositoryIds']
+  };
+  const optionFields={
+    Microsoft365Apps:[],MicrosoftTeams:['architecture','addin'],
+    AdobeAcrobatUnified:['architecture'],GoogleChromeEnterprise:['architecture'],MozillaFirefoxEnterprise:['architecture'],
+    CiscoWebex:['architecture','autoStart','eula','preventUpdates','outlook','theme','email','msi'],
+    ZoomWorkplace:['architecture','shortcut','sso','config','recommend'],
+    '7Zip':['architecture'],VisualStudioCode:['architecture'],VisualCRedist:['architecture'],
+    DotNetStandaloneRuntime:['architecture','channel'],DotNetDesktopRuntime:['architecture','channel'],
+    MicrosoftCompanyPortal:['architecture'],CMTraceOpen:['architecture','updates']
+  };
   const pick=(data,keys)=>Object.fromEntries(keys.map(k=>[k,data[k]]));
   const object=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
   const same=(a,b)=>a.length===b.length&&a.every(key=>b.includes(key));
@@ -46,8 +74,8 @@ const DeploymentProject = (() => {
       }
     }
     requireValue(object(data)&&data.format===format,'Choose an OSDStage deployment project, not a catalog or manifest.');
-    requireValue([1,2,version].includes(data.schemaVersion),
-      data.schemaVersion>version?'This project needs a newer Builder. Your current project is unchanged.':'Unsupported project format.');
+    requireValue(formats.has(data.schemaVersion),
+      data.schemaVersion>3?'This project needs a newer Builder. Your current project is unchanged.':'Unsupported project format.');
     requireValue(validName(data.name),'Use a project name of 1 to 80 characters without file path symbols.');
     if(Object.hasOwn(data,'exportedAt')){
       requireValue(typeof data.exportedAt==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(data.exportedAt)&&Number.isFinite(Date.parse(data.exportedAt)));
@@ -76,8 +104,8 @@ const DeploymentProject = (() => {
     for(const id of selected){
       // Only accept IDs with a known option schema. The old combined .NET
       // selector was never a project component and would expand implicitly.
-      requireValue(id!=='DotNetRuntime'&&Object.hasOwn(defaults.appOptions,id),'Unrecognized application in this project.');
-      shape(appOptions[id],Object.keys(defaults.appOptions[id]),id);
+      requireValue(Object.hasOwn(optionFields,id)&&Object.hasOwn(defaults.appOptions,id),'Unrecognized application in this project.');
+      shape(appOptions[id],optionFields[id],id);
     }
     const s=S.appState(C.importSettings({schemaVersion:2,...data},APPS));
     // Keep retired choices editable without letting one recoverable error
@@ -99,9 +127,9 @@ const DeploymentProject = (() => {
     services:['name','startup','state','timeout']
   };
   function validateComponent(id,data,orders){
-    requireValue(Object.hasOwn(B.definitions,id)&&!B.definitions[id].legacy,'This Builder cannot restore one of the components. Nothing was removed.');
+    requireValue(Object.hasOwn(componentFields,id)&&Object.hasOwn(B.definitions,id)&&!B.definitions[id].legacy,'This Builder cannot restore one of the components. Nothing was removed.');
     const title=D.title(id);
-    shape(data,fields(id),title);
+    shape(data,componentFields[id],title);
     // Validate the pin list independently of the retired policy. Preserve the
     // original mode until the user explicitly opts into initial pins.
     const enforced=id==='taskbar'&&data.taskbarPinMode==='Enforced';
@@ -122,7 +150,9 @@ const DeploymentProject = (() => {
           return op;
         });
       }
-      C.importSettings(input,APPS);
+      // Project text already passed the UTF-8 byte limit. Keep per-row checks,
+      // including row types, duplicate registry targets and file operation order.
+      C.importSettings(input,APPS,{boundedProject:true});
       if(data.fileOperations)data.fileOperations=data.fileOperations.map(({order,...op})=>({...op,_order:order}));
     }
     const normalized=B.state(id,checked);
@@ -176,8 +206,8 @@ const DeploymentProject = (() => {
     const base=S.baseState(project.base||{}),parts=D.normalizeParts(project.parts);
     const components=Object.entries(parts).map(([id,item])=>{
       if(id==='apps')return {id,settings:appSettings(item)};
-      requireValue(Object.hasOwn(B.definitions,id)&&!B.definitions[id].legacy,'Resolve legacy settings before saving.');
-      const settings=pick(B.state(id,item),fields(id));
+      requireValue(Object.hasOwn(componentFields,id)&&Object.hasOwn(B.definitions,id)&&!B.definitions[id].legacy,'Resolve legacy settings before saving.');
+      const settings=pick(B.state(id,item),componentFields[id]);
       if(settings.fileOperations)settings.fileOperations=settings.fileOperations.map(({_order,...row})=>({...row,order:_order}));
       return {id,settings};
     });
@@ -190,7 +220,7 @@ const DeploymentProject = (() => {
   function selectedPackages(project){
     return D.selections(project).filter(item=>item.type==='repo'||B.isRepository(item.type));
   }
-  const validVersion=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9._+ -]{0,179}$/i.test(v)&&v.trim()===v;
+  const {validVersion}=WorkspaceRepository;
   const validHash=h=>typeof h==='string'&&/^[a-f0-9]{64}$/i.test(h);
   function readPackages(project,records){
     const selected=selectedPackages(project);
@@ -242,20 +272,34 @@ const DeploymentProject = (() => {
         });
       }
       if(packages){
-        data.schemaVersion=version;
+        data.schemaVersion=3;
         data.packages=readPackages(project,packages);
       }
     }
-    const output=JSON.stringify({...data,exportedAt:new Date().toISOString()},null,2)+'\n';
+    data.exportedAt=new Date().toISOString();
+    let output=JSON.stringify(data,null,2)+'\n';
+    const encoder=new TextEncoder();
+    if(encoder.encode(output).length>maxBytes){
+      // A compact project can fit even when formatting it would exceed the limit.
+      output=JSON.stringify(data);
+      requireValue(encoder.encode(output).length<=maxBytes,
+        'This project exceeds 5 MiB. Reduce embedded file contents or split the deployment before saving. Your selections are unchanged.');
+    }
     // Refuse to hand out a file that this version could not read back.
     open(output);
     return output;
   }
+  function readV2(file){
+    shape(file,['format','schemaVersion','name','foundation','catalogRequired','components'],'the project');
+    return file;
+  }
+  function readV3(file){
+    shape(file,['format','schemaVersion','name','foundation','catalogRequired','components','packages'],'the project');
+    return file;
+  }
   function open(text){
-    const data=parse(text),migrated=data.schemaVersion===1;
-    const file=migrated?upgradeV1(data):data;
-    const recorded=file.schemaVersion===version;
-    shape(file,['format','schemaVersion','name','foundation','catalogRequired','components',...(recorded?['packages']:[])],'the project');
+    const data=parse(text),file=formats.get(data.schemaVersion)(data);
+    const migrated=data.schemaVersion!==file.schemaVersion,recorded=Object.hasOwn(file,'packages');
     shape(file.foundation,baseFields,'Foundation');
     const base=S.baseState(C.importSettings({schemaVersion:2,...file.foundation},APPS));
     // Known legacy paths can be repaired in Foundation. Keep all other import
@@ -330,7 +374,16 @@ const DeploymentProject = (() => {
         parts.updates={updates:true,drivers:s.includeDrivers,scanOnly:false,updateTimeout:30,driverClassMode:'',driverClasses:''};
       }else throw Error('Unsupported component in the earlier project. Your current project has not changed.');
     }
-    return toData({base:{moduleSource:'gallery',moduleVersion,final:finalAction,cache:'OSDCloud',cleanup:'OnSuccess',preventSleep:true},parts},old.name);
+    // V1 stored no paths and always used the Gallery. Do not pick up a
+    // different cache, sleep or cleanup policy from today's form defaults.
+    const foundation={moduleSource:'gallery',moduleVersion,modulePath:'',cache:'OSDCloud',windowsPath:'',
+      final:finalAction,cleanup:'OnSuccess',preventSleep:true,logDirectory:'',resultDirectory:'',logPath:'',resultPath:''};
+    return readV2({format,schemaVersion:2,name:old.name,foundation,catalogRequired:hasPackages(parts),
+      components:Object.entries(parts).map(([id,settings])=>({id,settings}))});
   }
-  return {serialize,open,review,comparePackages,hasPackages,maxBytes,validName};
+  // Expose copies for the compatibility check without exposing mutable schemas.
+  function projectFields(){
+    return structuredClone({components:componentFields,options:optionFields});
+  }
+  return {serialize,open,review,comparePackages,hasPackages,maxBytes,validName,projectFields};
 })();
