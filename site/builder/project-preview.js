@@ -287,7 +287,8 @@ function openWorkspaceComponent(type,trigger,draft={}){
 function show(scroll = true, initial = false) {
   FoundationHelp.close();
   if(byId('selection-remove-confirm').open)byId('selection-remove-confirm').close();
-  const route = current(), previous = byId('inline-editor');
+  const requested = current(), componentLink = /^browse\/([A-Za-z0-9]+)$/.exec(requested);
+  const route = componentLink ? 'browse' : requested, previous = byId('inline-editor');
   const pending=pendingComponentDraft;pendingComponentDraft=null;
   if (previous?.open) previous.close();
   previous?.remove();
@@ -304,6 +305,7 @@ function show(scroll = true, initial = false) {
     category = 'home';
   }
   const starting = page === 'start', connecting = page === 'repository', reviewing = page === 'review', browsing = page === 'browse', landing = page === 'landing';
+  if (browsing) Workspace.browseComponent(componentLink?.[1]);
   byId('choose-step').href = link('home');
   const step = starting ? 'start-step' : connecting ? 'repository-step' : reviewing ? 'review-step' : 'choose-step';
   for (const link of document.querySelectorAll('.project-steps a')) {
@@ -337,9 +339,7 @@ function show(scroll = true, initial = false) {
   byId('workspace-columns').hidden = landing;
   byId('workspace-columns').classList.toggle('workspace-single',landing||browsing);
   byId('workspace-intro').hidden = deploying;
-  byId('workspace-intro').textContent=browsing
-    ? 'Explore the apps, settings and updates you can include in your Windows deployment. Select a component to view its details.'
-    : 'Explore available components or build your own deployment.';
+  if (landing) byId('workspace-intro').textContent='Explore available components or build your own deployment.';
   byId('foundation-view').hidden = !starting;
   byId('workspace-repository').hidden = !connecting;
   byId('choose-view').hidden = starting || connecting || reviewing || landing;

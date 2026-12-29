@@ -18,6 +18,12 @@ The [workflow page](site/deployment-workflow.html) is built as static HTML. Edit
 
 Run the page tests and `node --test build/test_workflow_browser.cjs` on the built site. Check both views, the direct link to Windows Update and the printed guide. The public page needs no access to the repository to display the workflow.
 
+## Maintain the command reference
+
+The [command reference](site/commands.html) uses the pinned module inputs. The build runs [Export-CommandReference.ps1](build/Export-CommandReference.ps1) with PowerShell 7 (`pwsh`). It checks the public signatures against the module manifest, the task index in `docs/commands.md` and the help in `help/CommandHelp.psd1`. It parses the examples without running them. Update the source help and index alongside module changes, then review the pinned revision on preview.
+
+[The renderer](build/command_reference.py) writes static HTML. Share a command with `commands.html#Add-OSDStageWindowsUpdate`. [Catalog links](build/command_builder.py) open a filtered view without adding the component. Run `node --test build/test_commands_browser.cjs build/test_command_builder.cjs` after the site build to check search, examples and catalog destinations.
+
 ## Maintain troubleshooting
 
 Edit [the symptom list](build/troubleshooting.json) to update the [troubleshooting page](site/troubleshooting.html). Keep symptom IDs stable for shared links. Each workflow step links to one primary symptom. Mark additional symptoms for the same step with `secondary: true`. The [renderer](build/troubleshooting.py) uses the workflow phases, documented paths and reviewed PowerShell checks. Keep diagnostics read-only and limit the recovery example to a plan preview.
@@ -40,13 +46,13 @@ Open a pull request in [OSDStage](https://github.com/roryvossepoel/OSDStage/pull
 
 ## Build a local copy
 
-With a full checkout of OSDStage next to this repository, run the following in Bash from the preview root. Use the same OSDStage revision as the workflow.
+With PowerShell 7 on the path and a full checkout of OSDStage next to this repository, run the following in Bash from the preview root. Use the same OSDStage revision as the workflow.
 
 ```bash
 module_ref=$(awk '/^          ref: / {print $2}' .github/workflows/preview.yml)
 work=$(mktemp -d)
 cp -R site build LICENSE "$work/"
-git -C ../OSDStage archive "$module_ref" OSDStage.psd1 CHANGELOG.md metadata Public \
+git -C ../OSDStage archive "$module_ref" OSDStage.psd1 CHANGELOG.md metadata Public help/CommandHelp.psd1 \
   Runtime/OSDStageDeliveryReport.ps1 Examples docs build/Test-DocumentationExamples.ps1 \
   | tar -xf - -C "$work"
 cd "$work"

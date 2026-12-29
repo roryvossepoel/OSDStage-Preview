@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 import shutil
 
+from command_reference import render_commands
 from workflow import render_workflow
 from troubleshooting import render_troubleshooting
 
@@ -60,6 +61,8 @@ def build():
     if OUT.exists():
         shutil.rmtree(OUT)
     shutil.copytree(ROOT / 'site', OUT)
+    reference = OUT / 'commands.html'
+    reference.write_text(render_commands(reference.read_text(encoding='utf-8'), ROOT), encoding='utf-8')
     steps = json.loads((ROOT / 'build/workflow.json').read_text(encoding='utf-8'))
     troubleshooting = OUT / 'troubleshooting.html'
     guide, symptoms = render_troubleshooting(troubleshooting.read_text(encoding='utf-8'), ROOT, steps)
@@ -98,8 +101,8 @@ def build():
     # This keeps preview updates visible without requiring a hard refresh,
     # while retaining the same relative URLs on root and nested Pages sites.
     versions = {name: hashlib.sha256((OUT / 'assets' / name).read_bytes()).hexdigest()[:16]
-                for name in ('site.css', 'site.js', 'home.css', 'report.css', 'authoring.css', 'workflow.css', 'workflow.js', 'troubleshooting.css', 'troubleshooting.js')}
-    shared_asset = re.compile(r'((?:href|src)="(?:\.\./)*assets/((?:site|workflow|troubleshooting)\.(?:css|js)|(?:home|report|authoring)\.css))(?:\?v=[^"#]*)?"')
+                for name in ('site.css', 'site.js', 'home.css', 'report.css', 'authoring.css', 'workflow.css', 'workflow.js', 'troubleshooting.css', 'troubleshooting.js', 'commands.css', 'commands.js')}
+    shared_asset = re.compile(r'((?:href|src)="(?:\.\./)*assets/((?:site|workflow|troubleshooting|commands)\.(?:css|js)|(?:home|report|authoring)\.css))(?:\?v=[^"#]*)?"')
     # The independent builders can also reference the shared Builder modules.
     local_asset = re.compile(r'((?:src|href)=")((?:\.\./builders?/)?[\w.-]+\.(?:js|css))(?:\?v=[^"#]*)?"')
     for page in OUT.rglob('*.html'):

@@ -83,10 +83,8 @@ const server=http.createServer(async(req,res)=>{
     assert.deepEqual(await docsMenu.locator('.documentation-menu-group h2').allTextContents(),['Guides','Reference','Support & Updates']);
     assert.equal(await docsMenu.locator('.documentation-menu-item').count(),9);
     assert.deepEqual(await docsMenu.locator('[aria-label="Reference"] strong').allTextContents(),['Command reference','Catalog','Delivery Report']);
-    assert.deepEqual(await docsMenu.locator('.documentation-menu-item strong:has(> .link-indicator-external[aria-hidden="true"])').allTextContents(),
-      ['Command reference']);
-    assert.match(await docsMenu.getByRole('link',{name:/Command reference/}).getAttribute('href'),/\/docs\/commands\.md$/);
-    assert.equal(await docsMenu.locator('.link-indicator').count(),1,'Only GitHub destinations get an arrow');
+    assert.equal(await docsMenu.getByRole('link',{name:/Command reference/}).getAttribute('href'),new URL('commands.html',homeUrl).href);
+    assert.equal(await docsMenu.locator('a[href^="https://github.com/"], .link-indicator').count(),0,'All documentation menu destinations are local');
     assert.equal(await docsMenu.locator('.documentation-menu-feature h2').textContent(),'Documentation');
     assert.equal(await docsMenu.getByRole('link',{name:'Explore documentation'}).getAttribute('href'),new URL('guides.html',homeUrl).href);
     assert.equal(await docsMenu.locator('a.documentation-menu-feature').count(),1,'The entire documentation card is one native link');

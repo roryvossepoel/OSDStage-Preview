@@ -106,7 +106,7 @@ class PagesTests(unittest.TestCase):
                 self.assertCountEqual(cards, expected)
 
     def test_navigation_and_local_links_under_project_subpath(self):
-        self.assertEqual(len(self.docs),18)
+        self.assertEqual(len(self.docs),19)
         for p,d in self.docs.items():
             with self.subTest(page=p.name):
                 self.assertEqual(d.lang,'en');self.assertEqual(d.h1,1);self.assertEqual(d.main,1)
@@ -123,11 +123,14 @@ class PagesTests(unittest.TestCase):
                     self.assertTrue(target.is_relative_to(OUT),link)
                     self.assertTrue(target.is_file(),f'{p.name}: {link}')
                     if target.parent.name == 'builder' and u.fragment.startswith('/') or target==p and p.parent.name == 'builders' and u.fragment.startswith('/'):
+                        if target.parent.name == 'builder' and u.fragment.startswith('/browse/'):
+                            self.assertRegex(u.fragment, r'^/browse/[A-Za-z0-9]+$')
+                            continue
                         self.assertIn(u.fragment, {'/start','/home','/windows','/repository','/review','/landing','/browse'})
                     elif u.fragment and target in self.docs:
                         self.assertIn(unquote(u.fragment),self.docs[target].ids)
     def test_shared_navigation_assets_are_content_versioned(self):
-        names = ('site.css', 'site.js', 'home.css', 'report.css', 'authoring.css', 'workflow.css', 'workflow.js', 'troubleshooting.css', 'troubleshooting.js')
+        names = ('site.css', 'site.js', 'home.css', 'report.css', 'authoring.css', 'workflow.css', 'workflow.js', 'troubleshooting.css', 'troubleshooting.js', 'commands.css', 'commands.js')
         versions = {name: 'v=' + hashlib.sha256((OUT / 'assets' / name).read_bytes()).hexdigest()[:16]
                     for name in names}
         seen = set()
@@ -142,6 +145,8 @@ class PagesTests(unittest.TestCase):
                     seen.add(name)
             if doc.nav_links:
                 expected = set(names[:2])
+                if page == OUT / 'commands.html':
+                    expected.update(('commands.css', 'commands.js'))
                 if page == OUT / 'troubleshooting.html':
                     expected.update(('troubleshooting.css', 'troubleshooting.js'))
                 if page == OUT / 'deployment-workflow.html':
@@ -235,6 +240,45 @@ class PagesTests(unittest.TestCase):
         self.assertIn('Runtime.log', page)
         self.assertIn('Latest.json', page)
         self.assertIn('Client.log', page)
+
+    def test_reference_covers_all_exports_and_every_reviewed_example(self):
+        source = (ROOT/'OSDStage.psd1').read_text(encoding='utf-8-sig')
+        block = re.search(r'FunctionsToExport\s*=\s*@\(([^)]+)\)', source)[1]
+        exports = re.findall(r"'([A-Za-z0-9-]+)'", block)
+        data = json.loads((ROOT/'dist/command-reference.json').read_text())
+        text = (OUT/'commands.html').read_text()
+        names = re.findall(r'<details class="command" id="([^"]+)"', text)
+        self.assertCountEqual(names, exports)
+        self.assertIn('commands.html', self.docs[OUT/'guides.html'].links)
+        self.assertNotIn('docs/commands.md', (OUT/'assets/site.js').read_text())
+        self.assertNotIn('<!-- command-', text)
+        self.assertFalse((OUT/'command-reference.json').exists())
+        for item in data['commands']:
+            with self.subTest(command=item['name']):
+                section = text.split(f'<details class="command" id="{item["name"]}"', 1)[1].split('</details>', 1)[0]
+                examples = re.findall(r'<pre><code>(.*?)</code></pre>', section, re.S)
+                self.assertEqual(list(map(unescape,examples)), [ex['code'] for ex in item['examples']])
+                self.assertEqual(section.count('class="signature"'), len(item['sets']))
+                self.assertEqual(re.findall(r'data-parameter="([^"]+)"', section),
+                                 [p['name'] for p in item['parameters']])
+                for key in ('synopsis', 'description', 'environment', 'output'):
+                    self.assertIn(item[key], unescape(section))
+
+    def test_reference_preserves_parameter_sets_and_constraints(self):
+        text = unescape((OUT/'commands.html').read_text())
+        def section(name):
+            return text.split(f'<details class="command" id="{name}"', 1)[1].split('</details>', 1)[0]
+        wifi = section('Add-OSDStageWiFiProfile')
+        self.assertIn('<h5>File</h5>', wifi)
+        self.assertIn('<h5>Settings</h5>', wifi)
+        self.assertIn('<span>-Path <string[]></span>', wifi)
+        self.assertIn('class="param-badge required"', wifi)
+        update = section('Add-OSDStageWindowsUpdate')
+        self.assertIn('<span>[-IncludeDrivers]</span>', update)
+        self.assertIn('<dt>Default</dt><dd><code>30</code>', update)
+        self.assertIn('<dt>Range</dt><dd><code>5 to 180</code>', update)
+        self.assertIn('class="param-badge optional"', update)
+        self.assertNotIn('href="builder/', section('Get-OSDStageConfiguration'))
 
     def test_troubleshooting_links_in_both_directions(self):
         page = 'troubleshooting.html'
@@ -526,7 +570,7 @@ class PagesTests(unittest.TestCase):
         self.assertIn(f'/blob/{ref}/CHANGELOG.md"',releases)
         self.assertNotIn('110-unreleased',releases)
         self.assertNotIn('#upcoming',(OUT/'guides.html').read_text())
-        self.assertIn("docs+'commands.md'",(OUT/'assets/site.js').read_text())
+        self.assertIn("'commands.html'",(OUT/'assets/site.js').read_text())
         self.assertTrue((ROOT/'docs/commands.md').is_file())
 
     def test_manual_recovery_explains_oobe_and_previews_the_plan(self):

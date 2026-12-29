@@ -42,11 +42,11 @@ jobs:
         run: |
           echo "Preview revision $(git -C source rev-parse HEAD)"
           echo "OSDStage revision $(git -C module rev-parse HEAD)"
-          git -C module archive HEAD OSDStage.psd1 CHANGELOG.md metadata Public \
+          git -C module archive HEAD OSDStage.psd1 CHANGELOG.md metadata Public help/CommandHelp.psd1 \
             Runtime/OSDStageDeliveryReport.ps1 Examples docs build/Test-DocumentationExamples.ps1 \
             | tar -xf - -C source
 
-      - name: Build static site
+      - name: Check public command signatures and help, then build static site
         working-directory: source
         run: python3 build/build_pages.py
 
@@ -81,6 +81,7 @@ jobs:
         working-directory: source
         run: |
           node --check site/assets/site.js
+          node --check site/assets/commands.js
           node --check site/assets/workflow.js
           node --check site/assets/troubleshooting.js
           node --check site/catalog/app.js
@@ -128,6 +129,10 @@ jobs:
         working-directory: source
         run: node --test build/test_workflow_browser.cjs build/test_troubleshooting_browser.cjs
 
+      - name: Check command search, examples, deep links and Builder catalog destinations
+        working-directory: source
+        run: node --test build/test_commands_browser.cjs build/test_command_builder.cjs
+
       - name: Check responsive navigation and workspace in Chromium
         working-directory: source
         run: node build/test_workspace_browser.cjs
@@ -153,6 +158,7 @@ jobs:
           test -f source/dist/site/index.html
           test -f source/dist/site/deployment-workflow.html
           test -f source/dist/site/troubleshooting.html
+          test -f source/dist/site/commands.html
           test -f source/dist/site/builder/index.html
           test -f source/dist/site/catalog-builder/index.html
           test -f source/dist/site/package-builder/index.html
@@ -165,7 +171,7 @@ jobs:
           checks = {quote(p.relative_to(root).as_posix()): hashlib.sha256(p.read_bytes()).hexdigest()
                     for p in sorted(root.rglob('*')) if p.is_file() and p.name not in ('.nojekyll', 'CNAME')}
           for path in ('assets/site.css', 'assets/site.js', 'assets/home.css', 'assets/report.css', 'assets/workflow.css', 'assets/workflow.js',
-                       'assets/troubleshooting.css', 'assets/troubleshooting.js'):
+                       'assets/troubleshooting.css', 'assets/troubleshooting.js', 'assets/commands.css', 'assets/commands.js'):
               checks[f'{path}?v={checks[path][:16]}'] = checks[path]
           print('site_hashes=' + json.dumps(checks))
           PYTHON

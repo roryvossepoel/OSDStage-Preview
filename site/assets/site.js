@@ -44,7 +44,6 @@ const stableVersion = '';
 let closeDocumentation = () => {};
 if (documentationLink) {
   const overviewUrl = documentationLink.href;
-  const docs = 'https://github.com/roryvossepoel/OSDStage/blob/main/docs/';
   // Consistent 24px outline artwork, with real shapes rather than tiny
   // combined paths. Each glyph describes a distinct documentation topic.
   const glyphs = {
@@ -67,7 +66,7 @@ if (documentationLink) {
       ['Caching & offline', 'Prepare and reuse content.', 'guides.html#cache', 'cache']
     ]],
     ['Reference', [
-      ['Command reference', 'Cmdlets and parameters.', docs+'commands.md', 'terminal'],
+      ['Command reference', 'Cmdlets and parameters.', 'commands.html', 'terminal'],
       ['Catalog', 'Browse apps and settings.', new URL(workspaceLink+'#/browse',document.baseURI).href, 'catalog'],
       ['Delivery Report', 'Explore deployment results.', 'report.html', 'report']
     ]],
@@ -202,7 +201,7 @@ document.querySelectorAll('.copy-code').forEach(button => {
 function openGuide() {
   let id; try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
   const target = document.getElementById(id);
-  if (target && target.matches('details:not(.issue)')) {
+  if (target && target.matches('details:not(.issue,.command)')) {
     if (target.hidden && target.matches('.guide')) document.querySelector('.docs-search-clear')?.click();
     target.open = true;
     if (target.matches('.guide')) target.querySelector('summary')?.focus({preventScroll:true});
