@@ -111,11 +111,12 @@
   padding:1px 4px;border-radius:4px;background:var(--doc-code);color:var(--doc-ink);
   overflow-wrap:anywhere;font-family:var(--type-mono);font-size:.92em
 }
-.flow-step .flow-guide,.flow-example summary{
+.flow-links a,.flow-example summary{
   gap:7px;min-height:44px;font-weight:625;font-size:var(--type-compact);line-height:1.5
 }
-.flow-step .flow-guide{display:inline-flex;margin:0 var(--pad) 13px calc(var(--pad) + 37px);max-width:calc(100% - 2*var(--pad) - 37px)}
-.workflow-page main .flow-guide svg{width:17px}
+.flow-links{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 12px;margin:0 var(--pad) 13px calc(var(--pad) + 37px)}
+.flow-links a{display:inline-flex;max-width:100%}
+.workflow-page main .flow-links svg{width:17px}
 .flow-example{margin:5px 0 -7px;padding:0;border:0}
 .flow-example[open] summary{margin-bottom:3px}
 .flow-example summary{
@@ -152,7 +153,7 @@
   .flow-head{padding-block:18px;grid-template-columns:minmax(0,1fr) 88px;gap:7px}
   .flow-meta{font-size:.72rem;gap:5px;letter-spacing:.06em}
   .flow-info section{grid-template-columns:20px minmax(0,1fr);gap:10px;padding-block:15px}
-  .flow-step .flow-guide{margin-left:calc(var(--pad) + 30px)}
+  .flow-links{margin-left:calc(var(--pad) + 30px)}
   .flow-intro,.flow-info p{font-size:var(--type-compact)}
   .flow-actions button,.flow-mode button{font-size:var(--type-label);gap:6px;padding:8px}
   .flow-head .flow-intro{margin-top:4px}
@@ -163,7 +164,7 @@
   .flow-meta{margin-bottom:6px}
 }
 @media print{
-  .flow-sidebar,.flow-mode,.flow-actions,.flow-guide,.flow-art,.workflow-page .copy-code{display:none!important}
+  .flow-sidebar,.flow-mode,.flow-actions,.flow-links,.flow-art,.workflow-page .copy-code{display:none!important}
   .flow-layout{display:block}
   /* Override the shared [hidden] rule only when printing. */
   .workflow-page main article.flow-step[hidden]{display:block!important}

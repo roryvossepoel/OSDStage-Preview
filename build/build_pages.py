@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 
 from workflow import render_workflow
+from troubleshooting import render_troubleshooting
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'dist' / 'site'
@@ -59,8 +60,12 @@ def build():
     if OUT.exists():
         shutil.rmtree(OUT)
     shutil.copytree(ROOT / 'site', OUT)
+    steps = json.loads((ROOT / 'build/workflow.json').read_text(encoding='utf-8'))
+    troubleshooting = OUT / 'troubleshooting.html'
+    guide, symptoms = render_troubleshooting(troubleshooting.read_text(encoding='utf-8'), ROOT, steps)
+    troubleshooting.write_text(guide, encoding='utf-8')
     workflow = OUT / 'deployment-workflow.html'
-    workflow.write_text(render_workflow(workflow.read_text(encoding='utf-8'), ROOT), encoding='utf-8')
+    workflow.write_text(render_workflow(workflow.read_text(encoding='utf-8'), ROOT, steps, symptoms), encoding='utf-8')
     # A prerelease must never become the suggested stable Gallery version.
     manifest = (ROOT / 'OSDStage.psd1').read_text(encoding='utf-8-sig')
     version = re.search(r"^\s*ModuleVersion\s*=\s*'(\d+(?:\.\d+){2,3})'\s*$", manifest, re.M)[1]
@@ -93,8 +98,8 @@ def build():
     # This keeps preview updates visible without requiring a hard refresh,
     # while retaining the same relative URLs on root and nested Pages sites.
     versions = {name: hashlib.sha256((OUT / 'assets' / name).read_bytes()).hexdigest()[:16]
-                for name in ('site.css', 'site.js', 'home.css', 'report.css', 'authoring.css', 'workflow.css', 'workflow.js')}
-    shared_asset = re.compile(r'((?:href|src)="(?:\.\./)*assets/((?:site|workflow)\.(?:css|js)|(?:home|report|authoring)\.css))(?:\?v=[^"#]*)?"')
+                for name in ('site.css', 'site.js', 'home.css', 'report.css', 'authoring.css', 'workflow.css', 'workflow.js', 'troubleshooting.css', 'troubleshooting.js')}
+    shared_asset = re.compile(r'((?:href|src)="(?:\.\./)*assets/((?:site|workflow|troubleshooting)\.(?:css|js)|(?:home|report|authoring)\.css))(?:\?v=[^"#]*)?"')
     # The independent builders can also reference the shared Builder modules.
     local_asset = re.compile(r'((?:src|href)=")((?:\.\./builders?/)?[\w.-]+\.(?:js|css))(?:\?v=[^"#]*)?"')
     for page in OUT.rglob('*.html'):

@@ -1,6 +1,5 @@
 """Build the workflow as accessible HTML from the reviewed module docs and guide copy."""
 from html import escape
-import json
 from pathlib import PureWindowsPath
 import re
 
@@ -37,13 +36,13 @@ def documentation(root):
     return paths, examples
 
 
-def render_workflow(template, root):
-    steps = json.loads((root / 'build/workflow.json').read_text(encoding='utf-8'))
-    paths, examples = documentation(root)
+def guide_text(text, paths):
+    # Both guides allow only inline code and named path references.
+    return re.sub(r'`([^`]+)`', r'<code>\1</code>', escape(text.format(**paths)))
 
-    def inline(text):
-        # The guide uses only inline code and named path references. Never render raw Markdown as HTML.
-        return re.sub(r'`([^`]+)`', r'<code>\1</code>', escape(text.format(**paths)))
+
+def render_workflow(template, root, steps, symptoms):
+    paths, examples = documentation(root)
 
     def example(key):
         if not key:
@@ -83,7 +82,7 @@ def render_workflow(template, root):
             <div>
               <p class="flow-meta">Step {index} of {len(steps)} <span>·</span> {phase} {optional}</p>
               <h2 tabindex="-1" id="title-{key}">{title}</h2>
-              <p class="flow-intro">{inline(step['intro'])}</p>
+              <p class="flow-intro">{guide_text(step['intro'], paths)}</p>
             </div>
             <svg class="flow-art" viewBox="0 0 228 154" aria-hidden="true">
               <use href="#flow-device"/>
@@ -91,12 +90,15 @@ def render_workflow(template, root):
             </svg>
           </header>
           <div class="flow-info">
-            <section>{icon('action')}<div><h3>{action}</h3><p>{inline(step['action'])}</p></div></section>
-            <section>{icon('check')}<div><h3>Where to check</h3><p>{inline(step['check'])}</p>
+            <section>{icon('action')}<div><h3>{action}</h3><p>{guide_text(step['action'], paths)}</p></div></section>
+            <section>{icon('check')}<div><h3>Where to check</h3><p>{guide_text(step['check'], paths)}</p>
               {example(step.get('example'))}</div></section>
-            <section>{icon('alert')}<div><h3>If something goes wrong</h3><p>{inline(step['failure'])}</p></div></section>
+            <section>{icon('alert')}<div><h3>If something goes wrong</h3><p>{guide_text(step['failure'], paths)}</p></div></section>
           </div>
-          <a class="flow-guide" href="{url}">{label}{icon('arrow')}</a>
+          <div class="flow-links">
+            <a class="flow-guide" href="{url}">{label}{icon('arrow')}</a>
+            <a class="flow-troubleshoot" href="troubleshooting.html#{symptoms[key]}">{icon('help')}Troubleshoot this step</a>
+          </div>
         </article>''')
 
     nav = ''.join(f'<div><h2>{phase}</h2><ol start="{offset}">{"".join(items)}</ol></div>'

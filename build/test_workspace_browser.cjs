@@ -84,9 +84,9 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await docsMenu.locator('.documentation-menu-item').count(),9);
     assert.deepEqual(await docsMenu.locator('[aria-label="Reference"] strong').allTextContents(),['Command reference','Catalog','Delivery Report']);
     assert.deepEqual(await docsMenu.locator('.documentation-menu-item strong:has(> .link-indicator-external[aria-hidden="true"])').allTextContents(),
-      ['Command reference','Troubleshooting']);
+      ['Command reference']);
     assert.match(await docsMenu.getByRole('link',{name:/Command reference/}).getAttribute('href'),/\/docs\/commands\.md$/);
-    assert.equal(await docsMenu.locator('.link-indicator').count(),2,'Only GitHub destinations get an arrow');
+    assert.equal(await docsMenu.locator('.link-indicator').count(),1,'Only GitHub destinations get an arrow');
     assert.equal(await docsMenu.locator('.documentation-menu-feature h2').textContent(),'Documentation');
     assert.equal(await docsMenu.getByRole('link',{name:'Explore documentation'}).getAttribute('href'),new URL('guides.html',homeUrl).href);
     assert.equal(await docsMenu.locator('a.documentation-menu-feature').count(),1,'The entire documentation card is one native link');
@@ -1157,7 +1157,7 @@ const server=http.createServer(async(req,res)=>{
       }
       if(docPath==='guides.html'){
         const search=docsPage.getByRole('searchbox',{name:'Search documentation'}),list=docsPage.locator('.guide-list');
-        assert.equal(await docsPage.locator('.documentation-links a').count(),7);
+        assert.equal(await docsPage.locator('.documentation-links a').count(),8);
         const all=await list.locator('details').count();
         assert.equal(await docsPage.locator('main > .reference-note, main > .report-callout').count(),0);
         const results=list.locator('.docs-group[aria-labelledby="deployment-completion"] > #deployment-results');
@@ -1166,7 +1166,7 @@ const server=http.createServer(async(req,res)=>{
         await search.fill('DeliveryReport.json');
         assert.equal(await list.locator('details:visible').count(),1);
         assert(await results.locator('a[href="report.html"]').isVisible());
-        assert(await results.locator('a[href$="#failures-and-recovery"]').isVisible());
+        assert(await results.locator('a[href="troubleshooting.html"]').isVisible());
         await docsPage.getByRole('button',{name:'Clear search'}).click();
         await search.fill('Get-Help');
         assert(await list.locator('#apps[open]').isVisible());

@@ -72,7 +72,7 @@ if (documentationLink) {
       ['Delivery Report', 'Explore deployment results.', 'report.html', 'report']
     ]],
     ['Support & Updates', [
-      ['Troubleshooting', 'Diagnose common issues.', docs+'faq.md#failures-and-recovery', 'troubleshooting'],
+      ['Troubleshooting', 'Diagnose common issues.', 'troubleshooting.html', 'troubleshooting'],
       ['FAQ', 'Frequently asked questions.', 'faq.html', 'faq'],
       ['Release notes', 'Discover what’s new.', 'release-notes.html', 'releases']
     ]]
@@ -202,7 +202,7 @@ document.querySelectorAll('.copy-code').forEach(button => {
 function openGuide() {
   let id; try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
   const target = document.getElementById(id);
-  if (target && target.matches('details')) {
+  if (target && target.matches('details:not(.issue)')) {
     if (target.hidden && target.matches('.guide')) document.querySelector('.docs-search-clear')?.click();
     target.open = true;
     if (target.matches('.guide')) target.querySelector('summary')?.focus({preventScroll:true});

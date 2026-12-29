@@ -18,6 +18,12 @@ The [workflow page](site/deployment-workflow.html) is built as static HTML. Edit
 
 Run the page tests and `node --test build/test_workflow_browser.cjs` on the built site. Check both views, the direct link to Windows Update and the printed guide. The public page needs no access to the repository to display the workflow.
 
+## Maintain troubleshooting
+
+Edit [the symptom list](build/troubleshooting.json) to update the [troubleshooting page](site/troubleshooting.html). Keep symptom IDs stable for shared links. Each workflow step links to one primary symptom. Mark additional symptoms for the same step with `secondary: true`. The [renderer](build/troubleshooting.py) uses the workflow phases, documented paths and reviewed PowerShell checks. Keep diagnostics read-only and limit the recovery example to a plan preview.
+
+After building the site, run the page tests and `node --test build/test_workflow_browser.cjs build/test_troubleshooting_browser.cjs`. Preview CI parses the generated PowerShell examples without executing them.
+
 ## Maintain project compatibility
 
 The deployment Builder reads project formats 1, 2 and 3. Format 1 migrates to format 2. Saving uses format 2 unless package versions and hashes are included, in which case it uses format 3. Opening a file never overwrites it.

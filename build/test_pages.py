@@ -106,7 +106,7 @@ class PagesTests(unittest.TestCase):
                 self.assertCountEqual(cards, expected)
 
     def test_navigation_and_local_links_under_project_subpath(self):
-        self.assertEqual(len(self.docs),17)
+        self.assertEqual(len(self.docs),18)
         for p,d in self.docs.items():
             with self.subTest(page=p.name):
                 self.assertEqual(d.lang,'en');self.assertEqual(d.h1,1);self.assertEqual(d.main,1)
@@ -127,7 +127,7 @@ class PagesTests(unittest.TestCase):
                     elif u.fragment and target in self.docs:
                         self.assertIn(unquote(u.fragment),self.docs[target].ids)
     def test_shared_navigation_assets_are_content_versioned(self):
-        names = ('site.css', 'site.js', 'home.css', 'report.css', 'authoring.css', 'workflow.css', 'workflow.js')
+        names = ('site.css', 'site.js', 'home.css', 'report.css', 'authoring.css', 'workflow.css', 'workflow.js', 'troubleshooting.css', 'troubleshooting.js')
         versions = {name: 'v=' + hashlib.sha256((OUT / 'assets' / name).read_bytes()).hexdigest()[:16]
                     for name in names}
         seen = set()
@@ -142,6 +142,8 @@ class PagesTests(unittest.TestCase):
                     seen.add(name)
             if doc.nav_links:
                 expected = set(names[:2])
+                if page == OUT / 'troubleshooting.html':
+                    expected.update(('troubleshooting.css', 'troubleshooting.js'))
                 if page == OUT / 'deployment-workflow.html':
                     expected.update(('workflow.css','workflow.js'))
                 if page == OUT / 'index.html':
@@ -233,6 +235,59 @@ class PagesTests(unittest.TestCase):
         self.assertIn('Runtime.log', page)
         self.assertIn('Latest.json', page)
         self.assertIn('Client.log', page)
+
+    def test_troubleshooting_links_in_both_directions(self):
+        page = 'troubleshooting.html'
+        for origin in ('get-started.html', 'guides.html', 'faq.html'):
+            self.assertIn(page, self.docs[OUT/origin].links)
+        self.assertIn(page + '#attention', self.docs[OUT/'report.html'].links)
+        self.assertIn("'troubleshooting.html'", (OUT/'assets/site.js').read_text())
+        text = (OUT/page).read_text()
+        self.assertNotIn('<!-- symptom-', text)
+        self.assertNotRegex(text, r'\{[a-z_]+\}')
+        self.assertEqual(text.count('<details class="issue"'), 12)
+        steps = json.loads((ROOT/'build/workflow.json').read_text())
+        issues = json.loads((ROOT/'build/troubleshooting.json').read_text())
+        primary = {item['step']:item['id'] for item in issues if not item.get('secondary')}
+        workflow = (OUT/'deployment-workflow.html').read_text()
+        self.assertEqual(re.findall(r'class="flow-troubleshoot" href="troubleshooting.html#([a-z-]+)"', workflow),
+                         [primary[step['id']] for step in steps])
+        for entry in issues:
+            card = text.split(f'<details class="issue" id="{entry["id"]}"', 1)[1].split('class="issue-copy"', 1)[0]
+            self.assertIn(f'href="deployment-workflow.html#{entry["step"]}"', card)
+            self.assertEqual(card.count('<pre><code>'), 1)
+
+    def test_troubleshooting_diagnostics_and_recovery(self):
+        text = unescape((OUT/'troubleshooting.html').read_text())
+        examples = re.findall(r'<pre><code>(.*?)</code></pre>', text, re.S)
+        self.assertEqual(len(examples), 12)
+        manifest = (ROOT/'OSDStage.psd1').read_text(encoding='utf-8-sig')
+        for command in set(re.findall(r'\b[A-Z][a-z]+-OSDStage\w+', '\n'.join(examples))):
+            self.assertIn(f"'{command}'", manifest)
+        self.assertIn('Test-OSDStageDeployment -WindowsPath $target', text)
+        self.assertIn('Package/Install.ps1', text)
+        self.assertIn('-RequireOfflineReady', text)
+        self.assertIn('InstallationBlockedByReboot', text)
+        self.assertIn('FurtherScanRequired', text)
+        self.assertEqual([item for item in examples if 'Retry-OSDStage' in item],
+                         [r'& "$env:windir\Temp\OSDStage\Retry-OSDStage.ps1" -PlanOnly'])
+        self.assertNotRegex('\n'.join(examples), r'(?i)\b(?:Restart|Remove|Install|Start|Invoke|Set|Stop)-[a-z]+')
+
+    def test_troubleshooting_tracks_reviewed_module_inputs(self):
+        text = unescape((OUT/'troubleshooting.html').read_text())
+        examples = re.findall(r'<pre><code>(.*?)</code></pre>', text, re.S)
+        docs = '\n'.join((ROOT/'docs'/name).read_text() for name in
+                         ('getting-started.md', 'windows-update.md', 'manual-recovery.md', 'faq.md'))
+        for prefix in ('Get-OSDStageCacheHealth', '$Log = Join-Path', '$Result = Get-Content',
+                       '$wu = Get-Content', '$results = Join-Path', '& "$env:windir'):
+            example, = [code for code in examples if code.startswith(prefix)]
+            self.assertIn('```powershell\n' + example + '\n```', docs)
+        source = (ROOT/'Public/Test-OSDStageDeployment.ps1').read_text()
+        issues = json.loads((ROOT/'build/troubleshooting.json').read_text())
+        validation = next(issue for issue in issues if issue['id'] == 'package-validation')
+        for message in validation['errors']:
+            self.assertIn(message, source)
+            self.assertIn(message, text)
 
     def test_builder_is_linked_from_homepage(self):
         for name in ['index.html','deployment.html','apps-builder.html','component.html']:
