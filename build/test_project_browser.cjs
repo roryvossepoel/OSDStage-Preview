@@ -370,3 +370,96 @@ test('missing packages block reconnect and older projects without hashes remain 
   assert.equal(JSON.parse(await downloadProject(page)).packages[1].sha256,'d'.repeat(64));
   assert.deepEqual(errors,[]);
 });
+
+test('Foundation shows only imported overrides and keeps edits, resets and folder replacements across downloads',async t=>{
+  const {page,errors}=await openBuilder(t);
+  const panel=page.locator('#imported-settings'),advanced=page.locator('#base-advanced');
+  const next=page.locator('#foundation-continue');
+  const demo=await fs.readFile(path.join(__dirname,'fixtures','imported-paths.osdstage.json'));
+  assert.equal(await advanced.evaluate(el=>el.open),false);
+  assert.equal(await panel.isVisible(),false);
+  await selectProject(page,demo);
+  assert.match(await page.locator('#project-description').innerText(),/Custom\.log/);
+  await page.locator('#project-confirm').click();
+  assert.equal(await advanced.evaluate(el=>el.open),true);
+  assert.equal(await panel.locator('.imported-row').count(),3);
+  assert.equal(await next.isEnabled(),true);
+  assert.deepEqual(JSON.parse(await downloadProject(page)).foundation,JSON.parse(demo).foundation);
+
+  await panel.locator('[data-edit-path="windowsPath"]').click();
+  const drive=page.locator('#base-windowsPath');
+  await drive.fill('D:\\Windows');
+  assert.equal(await next.isDisabled(),true);
+  assert.match(await page.locator('#base-errors').innerText(),/drive root/);
+  assert.match(await panel.locator('#issue-windowsPath').innerText(),/drive root/);
+  assert.equal(await drive.getAttribute('aria-invalid'),'true');
+  await drive.fill('E:\\');
+  await drive.press('Enter');
+  assert.equal(await next.isEnabled(),true);
+  await panel.locator('[data-edit-path="resultPath"]').click();
+  await page.locator('#base-resultPath').fill('C:\\Results\\New.json');
+  await panel.locator('[data-edit-path="resultPath"]').click();
+  await page.locator('#base-logDirectory').fill('C:\\Logs');
+  await page.locator('#base-logDirectory').fill('');
+  assert.equal(await panel.locator('.imported-row').count(),2);
+  const saved=await downloadProject(page),{foundation}=JSON.parse(saved);
+  assert.equal(foundation.windowsPath,'E:\\');
+  assert.equal(foundation.resultPath,'C:\\Results\\New.json');
+  assert.equal(foundation.logPath,'');
+  assert.equal(foundation.logDirectory,'');
+  await selectProject(page,saved);
+  await page.locator('#project-confirm').click();
+  await next.click();
+  await page.locator('#repository-continue').click();
+  const code=await review(page);
+  assert(code.includes("-WindowsPath 'E:\\'"));
+  assert(code.includes("-ResultPath 'C:\\Results\\New.json'"));
+  assert.doesNotMatch(code,/-LogPath|Custom\.log/);
+
+  await selectProject(page,demo);
+  await page.locator('#project-confirm').click();
+  await page.setViewportSize({width:320,height:680});
+  await panel.locator('[data-edit-path="logPath"]').click();
+  await page.locator('#base-logPath').fill('C:\\Lab\\Runtime.log');
+  await panel.locator('[data-edit-path="windowsPath"]').click();
+  assert.equal(await page.locator('#base-logDirectory').inputValue(),'C:\\Lab');
+  await page.locator('#base-logDirectory').fill('');
+  await panel.locator('[data-reset-path="windowsPath"]').click();
+  await panel.locator('[data-edit-path="resultPath"]').click();
+  assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await page.locator('#base-resultPath').fill('C:\\Results\\Latest.json');
+  await panel.locator('[data-edit-path="resultPath"]').click();
+  assert.equal(await panel.isVisible(),false);
+  assert.equal(await page.locator('#base-resultDirectory').inputValue(),'C:\\Results');
+  await page.locator('#base-resultDirectory').fill('');
+  const cleared=await downloadProject(page);
+  for(const key of ['windowsPath','logPath','resultPath','logDirectory','resultDirectory']){
+    assert.equal(JSON.parse(cleared).foundation[key],'');
+  }
+  await selectProject(page,cleared);
+  await page.locator('#project-confirm').click();
+  assert.equal(await advanced.evaluate(el=>el.open),false);
+  assert.equal(await panel.isVisible(),false);
+  assert.deepEqual(errors,[]);
+});
+
+test('invalid imported paths remain visible for repair, with text displayed literally',async t=>{
+  const {page,errors}=await openBuilder(t);
+  const file=JSON.parse(await fs.readFile(path.join(__dirname,'fixtures','imported-paths.osdstage.json')));
+  file.foundation.windowsPath='D:\\Windows';
+  file.foundation.logPath='C:\\Logs\\<b>invalid</b>.log';
+  file.foundation.resultPath='C:\\Data\\Latest.json';
+  await selectProject(page,Buffer.from(JSON.stringify(file)));
+  assert.match(await page.locator('#project-description').innerText(),/Correct the paths/);
+  await page.locator('#project-confirm').click();
+  const panel=page.locator('#imported-settings');
+  assert.match(await panel.innerText(),/<b>invalid<\/b>/);
+  assert.equal(await panel.locator('b').count(),0);
+  assert.equal(await page.locator('#base-resultDirectory').inputValue(),'C:\\Data');
+  const next=page.locator('#foundation-continue');
+  assert.equal(await next.isDisabled(),true);
+  for(const key of ['logPath','windowsPath'])await panel.locator('[data-reset-path="'+key+'"]').click();
+  assert.equal(await next.isEnabled(),true);
+  assert.equal(await panel.isVisible(),false);
+  assert.deepEqual(errors,[]);
+});

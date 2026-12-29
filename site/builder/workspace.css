@@ -202,6 +202,23 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-base-form .base-advanced summary{cursor:pointer;font-size:var(--type-compact);font-weight:650;color:var(--ink)}
 .workspace-base-form .advanced-fields{padding-top:12px}
 .workspace-base-form .advanced-intro{font-size:var(--type-compact);line-height:1.65;color:var(--soft);margin:0 0 20px;max-width:760px}
+#imported-settings{padding:1rem 1.125rem .375rem;margin:0 0 1.25rem;border:1px solid var(--builder-border);border-radius:12px;background:var(--wash);overflow-wrap:anywhere}
+#imported-settings h3{margin:0 0 .45rem;font-size:1rem;letter-spacing:normal}
+#imported-settings p,.imported-row small{color:var(--soft);font-size:var(--type-label);line-height:1.55;margin:0 0 .75rem}
+.imported-row{display:grid;grid-template-columns:7rem minmax(0,1fr) auto;align-items:center;gap:.45rem 1rem;padding:.7rem 0;border-top:1px solid var(--builder-border);font-size:var(--type-compact)}
+.imported-row code{font-size:var(--type-label);white-space:pre-wrap;background:none;padding:0}
+.imported-row input{min-width:0}
+.imported-row small{grid-column:2/-1;margin:0}
+.imported-row .imported-issue{color:light-dark(#814705,#ffcd83);font-weight:600}
+.imported-actions{display:flex;gap:.5rem}
+.imported-actions .project-action{min-height:38px;padding:.375rem .75rem;font-size:var(--type-label)}
+@media(max-width:760px){
+  #imported-settings{padding:.875rem .875rem .25rem}
+  .imported-row{grid-template-columns:minmax(0,1fr) auto;column-gap:.5rem}
+  .imported-actions{grid-area:1/2}
+  .imported-row :is(input,code,small){grid-column:1/-1}
+  .imported-actions .project-action{min-height:44px;padding-inline:.6rem}
+}
 .workspace-base-form .base-awake{display:flex;align-items:center;gap:6px;margin-top:12px;flex-wrap:wrap}
 .workspace-base-form .base-awake .inlinecheck{margin:0;gap:8px;font-size:1rem;font-weight:500;line-height:1.5;cursor:pointer}
 .workspace-base-form .base-awake input[type=checkbox]{width:16px;height:16px;flex-shrink:0}

@@ -29,6 +29,63 @@ test('restores the module, applications and their options, Windows settings and 
   assert.match(code.split('\r\n').filter(line=>/^    Add-OSDStage/.test(line)).at(-1),/^    Add-OSDStageWindowsUpdate\b/);
  }
 });
+function openWithPaths(paths){
+ const data=JSON.parse(save({base:{},parts:{updates:{scanOnly:true}}}));
+ Object.assign(data.foundation,paths);
+ return P.open(JSON.stringify(data));
+}
+test('imported custom files and target drive survive save and reopen and reach PowerShell',()=>{
+ const values={windowsPath:'D:\\',logPath:'C:\\Logs\\Custom.log',resultPath:'%ProgramData%\\Reports\\Custom.json'};
+ const {project}=openWithPaths(values);
+ roundTrip(project);
+ const restored=load(project),code=W.build(restored).code;
+ for(const [key,value] of Object.entries(values))assert.equal(restored.base[key],value);
+ assert.equal(S.importedPaths(restored.base).length,3);
+ assert(code.includes("-LogPath 'C:\\Logs\\Custom.log'"));
+ assert(code.includes("-ResultPath '%ProgramData%\\Reports\\Custom.json'"));
+ assert.equal(code.split("-WindowsPath 'D:\\'").length-1,2);
+});
+test('standard file names reopen as folders, including drive roots and default locations',()=>{
+ const {project}=openWithPaths({logPath:'F:\\runtime.LOG',resultPath:'%ProgramData%\\Reports\\LATEST.json'});
+ const {foundation}=JSON.parse(save(project));
+ assert.equal(foundation.logPath,'');
+ assert.equal(foundation.resultPath,'');
+ assert.equal(foundation.logDirectory,'F:\\');
+ assert.equal(foundation.resultDirectory,'%ProgramData%\\Reports');
+ assert.equal(S.importedPaths(project.base).length,0);
+ const code=W.build(load(project)).code;
+ assert(code.includes("-LogDirectory 'F:\\'"));
+ assert(code.includes("-ResultDirectory '%ProgramData%\\Reports'"));
+ const defaults=openWithPaths({logPath:'%programdata%\\OSDStage\\Logs\\Runtime.log',resultPath:'%ProgramData%\\OSDStage\\Results\\Latest.json'}).project;
+ for(const key of ['logPath','resultPath','logDirectory','resultDirectory'])assert.equal(defaults.base[key],'');
+});
+test('a configured folder supersedes a saved file even after clearing the folder',()=>{
+ const {project,notes}=openWithPaths({logPath:'C:\\Old.log',logDirectory:'C:\\Logs',resultPath:'C:\\Old.json',resultDirectory:'C:\\Results'});
+ assert(notes.length);
+ const code=W.build(project).code;
+ assert(code.includes("-LogDirectory 'C:\\Logs'"));
+ assert(code.includes("-ResultDirectory 'C:\\Results'"));
+ project.base.logDirectory=project.base.resultDirectory='';
+ const restored=load(project);
+ assert.equal(restored.base.logPath,'');
+ assert.equal(restored.base.resultPath,'');
+ assert.doesNotMatch(W.build(restored).code,/-(?:Log|Result)(?:Directory|Path)\b/);
+});
+test('invalid path text can be repaired before generating PowerShell, invalid types are rejected',()=>{
+ for(const [field,value] of Object.entries({windowsPath:'D:\\Windows',logPath:'C:\\Logs\\',resultPath:'relative.json'})){
+  const {project}=openWithPaths({[field]:value});
+  assert.equal(project.base[field],value);
+  assert(S.validateBase(project.base).some(e=>e.field===field));
+  assert.equal(W.build(project).code,'');
+  project.base[field]='';
+  roundTrip(project);
+  for(const invalid of [false,value+'\n'])assert.throws(()=>openWithPaths({[field]:invalid}));
+ }
+ const temporary=openWithPaths({resultPath:'%SystemRoot%\\Temp\\OSDStage\\Custom.json'}).project;
+ assert.equal(W.build(temporary).code,'');
+ temporary.base.cleanup='Never';
+ roundTrip(temporary);
+});
 test('all supported built-in apps can reopen with their defaults',()=>{
  for(const {Id} of APPS){
   const apps=S.appState({selected:[Id]});

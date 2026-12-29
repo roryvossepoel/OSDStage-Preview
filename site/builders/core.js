@@ -250,7 +250,7 @@ const BuilderCore = (() => {
  }
  const associationRows=s=>s.associationInlineXml?parseAssociationXml(s.associationInlineXml):s.associations;
  function configCount(s){return orderedFileOperations(s).length+s.associations.length+Number(!!s.associationXml)+Number(!!s.associationInlineXml)+Number(s.startEnabled)+Number(s.taskbarEnabled)+Number(s.inboxEnabled)+Number(!!s.appendPath)+Number(s.wifi)+s.registry.length+s.certificates.length+s.variables.length+s.services.length+['featuresEnable','featuresDisable','capabilitiesAdd','capabilitiesRemove'].reduce((n,k)=>n+list(s[k]).length,0)}
- function validate(s,apps){s=normalizeRuntimeSelection(s);let e=[];const add=(step,msg)=>e.push({step,message:msg});for(const [k,values]of Object.entries(enums))if(!values.includes(s[k]))add(k==='final'||k==='cleanup'?4:0,'Invalid setting: '+k);if(!s.cache.trim()||/[\x00-\x1f]/.test(s.cache))add(0,'Enter a USB cache volume label.');if(s.moduleSource==='gallery'&&s.moduleVersion!=='current'&&!/^\d+\.\d+\.\d+(?:\.\d+)?(?:-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?$/.test(s.moduleVersion))add(0,'Enter an exact version from PowerShell Gallery.');if(s.moduleSource==='local'&&(!inputPath(s.modulePath)||!s.modulePath.toLowerCase().endsWith('.psd1')))add(0,'Enter the full local path to OSDStage.psd1.');if(s.windowsPath&&!/^[A-Za-z]:\\(?:Windows\\?)?$/i.test(s.windowsPath))add(0,'Windows path must be a drive root or its Windows folder.');if(s.source!=='builtin'){try{url(s.catalog)}catch{add(0,'Enter the catalog URL used by OSDStage at deployment time.')}for(const id of s.repoSelected){const p=s.repoItems.find(x=>x.id===id);if(!p||!['ready','index'].includes(p.status)||p.blocked||['wallpaper','lockscreen'].includes(String(p.type).toLowerCase()))add(1,'Repository package unavailable or reserved: '+id)}if(!s.repoItems.length)add(0,'Load a catalog URL or import a catalog JSON file.');if(!s.repoSelected.length)add(1,'Select at least one repository package, or choose Built-in collection.');}
+ function validate(s,apps){s=normalizeRuntimeSelection(s);let e=[];const add=(step,msg)=>e.push({step,message:msg});for(const [k,values]of Object.entries(enums))if(!values.includes(s[k]))add(k==='final'||k==='cleanup'?4:0,'Invalid setting: '+k);if(!s.cache.trim()||/[\x00-\x1f]/.test(s.cache))add(0,'Enter a USB cache volume label.');if(s.moduleSource==='gallery'&&s.moduleVersion!=='current'&&!/^\d+\.\d+\.\d+(?:\.\d+)?(?:-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?$/.test(s.moduleVersion))add(0,'Enter an exact version from PowerShell Gallery.');if(s.moduleSource==='local'&&(!inputPath(s.modulePath)||!s.modulePath.toLowerCase().endsWith('.psd1')))add(0,'Enter the full local path to OSDStage.psd1.');if(s.windowsPath&&!/^[A-Za-z]:\\$/.test(s.windowsPath))e.push({step:0,field:'windowsPath',message:'Windows path must be a drive root in WinPE, such as D:\\.'});if(s.source!=='builtin'){try{url(s.catalog)}catch{add(0,'Enter the catalog URL used by OSDStage at deployment time.')}for(const id of s.repoSelected){const p=s.repoItems.find(x=>x.id===id);if(!p||!['ready','index'].includes(p.status)||p.blocked||['wallpaper','lockscreen'].includes(String(p.type).toLowerCase()))add(1,'Repository package unavailable or reserved: '+id)}if(!s.repoItems.length)add(0,'Load a catalog URL or import a catalog JSON file.');if(!s.repoSelected.length)add(1,'Select at least one repository package, or choose Built-in collection.');}
  const chosen=selected(s,apps);if(chosen.some(a=>!a.Architectures.includes('x64')))add(1,'One selected app does not support x64.');if(s.selected.includes('DotNetRuntime'))add(1,'Select .NET Runtime or .NET Desktop Runtime.');if(s.selected.some(id=>id!=='DotNetRuntime'&&!apps.some(a=>a.Id===id)))add(1,'Unknown built-in app in selection.');if(chosen.some(a=>a.Id==='MozillaFirefoxEnterprise')&&!/^[A-Za-z]{2,3}(?:-[A-Za-z]{2,4})?$/.test(s.firefoxLanguage))add(1,'Enter a Firefox locale such as en-US.');if(s.drivers&&!s.updates)add(2,'Drivers require Windows Update.');if(!Number.isInteger(s.updateTimeout)||s.updateTimeout<5||s.updateTimeout>180)add(2,'Update timeout must be between 5 and 180 minutes.');
  if(s.wifi){if(s.wifiMode==='xml'){if(!inputPath(s.wifiPath)||!s.wifiPath.toLowerCase().endsWith('.xml'))add(3,'Enter a Wi-Fi XML path, for example Files\\WiFi.xml.')}else if(!s.wifiSSID||new TextEncoder().encode(s.wifiSSID).length>32||/[\x00-\x1f]/.test(s.wifiSSID))add(3,'Wi-Fi SSID must contain 1–32 UTF-8 bytes.');if(hasInlineWifiPassword(s)&&!validWifiPassword(s.wifiPassword))add(3,'Enter a Wi-Fi password with 8–63 printable ASCII characters.');}
  const registrySeen=new Set();
@@ -587,15 +587,18 @@ const BuilderCore = (() => {
   for(const {key,path,label,file} of outputFolders){
    const raw=s[key]??'';
    if(typeof raw!=='string'){add(4,label+': enter a folder path.');continue;}
-   if(!raw.trim()){
-    if(s[path]&&!targetPath(s[path]))add(4,label+': replace the invalid saved path.');
-    continue;
-   }
-   const folder=folderPath(raw);
-   if(!folder||/^[a-z]:$/i.test(folder)||!targetPath(folder.replace(/\\$/,'')+'\\'+file)){
-    add(4,label+': enter an absolute folder on the deployed PC, such as %ProgramData%\\Deployment.');
+   const directory=!!raw.trim(),folder=directory?folderPath(raw):'';
+   const output=directory?folder.replace(/\\$/,'')+'\\'+file:s[path];
+   const issue=message=>e.push({step:4,field:directory?key:path,message});
+   if(!directory){
+    if(output&&(!targetPath(output)||output.endsWith('\\')))issue((key==='logDirectory'?'Log file':'Result file')+': enter an absolute path including a file name.');
+   }else if(!folder||/^[a-z]:$/i.test(folder)||!targetPath(output)){
+    issue(label+': enter an absolute folder on the deployed PC, such as %ProgramData%\\Deployment.');
    }else if(/\.(?:log|json|html?)$/i.test(folder)){
-    add(4,label+': enter a folder without a file name. OSDStage uses '+file+'.');
+    issue(label+': enter a folder without a file name. OSDStage uses '+file+'.');
+   }
+   if(s.cleanup==='OnSuccess'&&/^(?:(?:[a-z]:|%SystemDrive%)\\Windows|%SystemRoot%|%windir%)\\Temp\\OSDStage(?:\\|$)/i.test(output)){
+    issue(label+': choose a persistent location outside the OSDStage cleanup folder.');
    }
   }
   if(list(s.appendPath).some(x=>!validEnvironmentPath(x)))add(3,'PATH entries must be absolute drive/UNC paths or percent-variable references, without quotes or semicolons.');

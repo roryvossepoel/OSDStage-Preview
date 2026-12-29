@@ -258,7 +258,12 @@ const DeploymentProject = (() => {
     shape(file,['format','schemaVersion','name','foundation','catalogRequired','components',...(recorded?['packages']:[])],'the project');
     shape(file.foundation,baseFields,'Foundation');
     const base=S.baseState(C.importSettings({schemaVersion:2,...file.foundation},APPS));
-    requireValue(!S.validateBase(base).length,'Invalid Foundation settings.');
+    // Known legacy paths can be repaired in Foundation. Keep all other import
+    // checks strict and reject characters that single-line inputs would lose.
+    const pathKeys=['windowsPath',...C.outputFolders.flatMap(({key,path})=>[key,path])];
+    const errors=S.validateBase(base);
+    requireValue(pathKeys.every(key=>typeof file.foundation[key]==='string'&&!/[\x00-\x1f\x7f]/.test(file.foundation[key]))&&
+      errors.every(error=>pathKeys.includes(error.field)),'Invalid Foundation settings.');
     requireValue(typeof file.catalogRequired==='boolean'&&Array.isArray(file.components)&&file.components.length<=D.types.length+1);
     const parts={},orders=new Set();
     for(const c of file.components){
@@ -272,6 +277,10 @@ const DeploymentProject = (() => {
     if(recorded)project.packages=readPackages(project,file.packages);
     const notes=[];
     if(migrated)notes.push('Converted the earlier project format to format 2. Save a new copy to keep it.');
+    for(const {key,path,label} of C.outputFolders){
+      if(file.foundation[key].trim()&&file.foundation[path])notes.push(label+' '+file.foundation[key]+' takes precedence. Opening this project discards the inactive file path '+file.foundation[path]+'.');
+    }
+    if(errors.length)notes.push('Correct the paths in Foundation → Advanced settings before generating PowerShell.');
     if(file.catalogRequired)notes.push(recorded?
       'Reconnect your catalog in Content sources to compare the saved versions and SHA-256 hashes with the current manifests.':
       'Reconnect your catalog in Content sources to validate package IDs. No versions or hashes were saved for comparison.');

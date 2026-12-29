@@ -39,6 +39,8 @@
     const selections=F.review(input),base=BuilderScopes.baseState(input.base);
     const version=base.moduleSource==='local'?'Local module':base.moduleVersion==='current'?'Current from PowerShell Gallery':'Version '+base.moduleVersion;
     paragraph(version+' · Final action: '+base.final);
+    const paths=BuilderScopes.importedPaths(base);
+    if(paths.length)paragraph('Imported settings · '+paths.map(({label,key})=>label+' — '+base[key]).join(' · '));
     if(selections.length){
       const details=document.createElement('details'),label=document.createElement('summary'),list=document.createElement('ul');
       const count=selections.filter(item=>item.problem||item.pending).length;
