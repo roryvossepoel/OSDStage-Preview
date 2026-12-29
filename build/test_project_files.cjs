@@ -178,3 +178,76 @@ test('a recognized conflict cannot conceal malformed settings or unrecognized co
   assert.throws(()=>P.open(JSON.stringify(data)),undefined,String(change));
  }
 });
+
+const packageFixture=path.join(__dirname,'fixtures','package-review');
+const savedProject=fs.readFileSync(path.join(packageFixture,'package-review.osdstage.json'),'utf8');
+const packageData=()=>JSON.parse(savedProject);
+const packageRows=()=>packageData().packages.map(p=>({...p,verified:true,blocked:false,status:'ready',
+ type:p.id==='SampleFont'?'Font':'App',name:'Private name',manifestUrl:'https://example.test/?sig=PRIVATE'}));
+
+test('compare saved versions and hashes with verified manifests only, including the preview demo',async()=>{
+ const R=require('../site/builder/repository-engine.js');
+ const rows=await R.scan('https://catalog.test/catalog.json',new AbortController().signal,()=>{},[],async url=>{
+   const filename=path.basename(new URL(url).pathname);
+   assert.match(filename,/\.json$/);
+   return Response.json(JSON.parse(fs.readFileSync(path.join(packageFixture,filename),'utf8')));
+ });
+ const {project}=P.open(savedProject);
+ const result=P.comparePackages(project,R.builderRows(rows));
+ assert.deepEqual(Array.from(result,item=>item.status),['version','unchanged','hash']);
+ assert.deepEqual(Array.from(result,item=>item.needsApproval),[true,false,true]);
+ assert.equal(W.build(project,R.builderRows(rows)).code,'');
+ assert.deepEqual(JSON.parse(P.serialize(project,'Pending',R.builderRows(rows))).packages,packageData().packages);
+ project.parts.fonts.repositoryIds='samplefont';
+ assert.equal(P.comparePackages(load(project),R.builderRows(rows)).find(p=>p.id==='samplefont').status,'hash');
+ project.parts.fonts.repositoryIds='AnotherFont';
+ assert.throws(()=>save(project),/Reconnect/);
+ // A removed selection should never reappear via stale package records.
+ delete project.parts.fonts;
+ assert.deepEqual(JSON.parse(save(project)).packages.map(p=>p.id),['SampleApp','SampleTools']);
+});
+
+test('record only selected package IDs, versions and hashes across all package types',()=>{
+ const parts={apps:S.appState({selected:['7Zip'],repoSelected:['SampleApp']})},rows=packageRows();
+ for(const type of ['fonts','scripts','drivers','certificates','wallpaper','lockscreen']){
+  const id='Demo-'+type;
+  parts[type]={repositoryIds:id};
+  rows.push({...rows[0],id,type:B.definitions[type].repositoryType});
+ }
+ const text=P.serialize({parts},'Example',rows);
+ assert.doesNotMatch(text,/Private name|PRIVATE|manifestUrl|SampleFont|SampleTools|verified|approved/);
+ const file=JSON.parse(text);
+ assert.equal(file.schemaVersion,3);
+ assert.equal(file.packages.length,7);
+ for(const p of file.packages)assert.deepEqual(Object.keys(p).sort(),['id','sha256','version']);
+ const {project}=P.open(text);
+ assert(P.comparePackages(project,rows).every(p=>p.status==='unchanged'));
+ assert.equal(P.comparePackages(project,[]).filter(p=>p.blocked).length,7);
+ for(const change of [{type:'Font'},{status:'unchecked'},{blocked:true},{verified:false},{sha256:''},{version:'https://secret.test/'}]){
+  const other=[{...rows[0],...change},...rows.slice(1)];
+  assert.equal(P.comparePackages(project,other)[0].status,'invalid');
+  assert.throws(()=>P.serialize({parts},'Example',other));
+ }
+});
+
+test('legacy imports keep working without a comparison, and newer records fail closed on invalid data',()=>{
+ const older=packageData();
+ older.schemaVersion=2;
+ delete older.packages;
+ const {project}=P.open(JSON.stringify(older));
+ assert(P.comparePackages(project,packageRows()).every(p=>p.status==='unknown'&&!p.needsApproval));
+ assert.equal(JSON.parse(save(project)).schemaVersion,2);
+ assert.equal(P.comparePackages(project,[])[0].status,'missing');
+ const uppercase=packageData();
+ uppercase.packages[0].sha256='A'.repeat(64);
+ assert.equal(P.comparePackages(P.open(JSON.stringify(uppercase)).project,packageRows())[0].status,'unchanged');
+ for(const change of [
+  f=>f.schemaVersion=4,f=>f.schemaVersion=2,f=>delete f.packages,f=>f.packages=null,f=>f.packages.pop(),
+  f=>f.packages[0].id='Extra',f=>f.packages[0].id=f.packages[1].id,f=>f.packages[0].version=1,
+  f=>f.packages[0].version='1.0\n',f=>f.packages[0].version='1.0?sig=private',
+  f=>f.packages[0].sha256='g'.repeat(64),f=>f.packages[0].sha256='f'.repeat(63),f=>f.packages[0].approved=true
+ ]){
+  const file=packageData(); change(file);
+  assert.throws(()=>P.open(JSON.stringify(file)),undefined,String(change));
+ }
+});

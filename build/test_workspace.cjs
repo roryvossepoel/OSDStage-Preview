@@ -120,3 +120,12 @@ test('a bad or unreadable sibling manifest blocks just its package ID before x64
   assert.equal(rows.find(r=>r.architecture==='x64').metadata,'passed');
  }
 });
+
+test('the project hash belongs to the selected variant and is withheld if any sibling fails',()=>{
+ const data=R.index(catalog,base).map(r=>R.manifest(r,{...manifest(r.architecture),
+   Payload:{FileName:'Package.zip',Sha256:(r.architecture==='x64'?'A':'b').repeat(64)}}));
+ assert.equal(R.builderRows(data)[0].sha256,'a'.repeat(64));
+ assert.equal(R.builderRows(data.filter(r=>r.architecture!=='x64'))[0].sha256,'b'.repeat(64));
+ data[0].metadata='failed';
+ assert.equal(R.builderRows(data)[0].sha256,'');
+});

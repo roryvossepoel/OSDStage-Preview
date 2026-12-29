@@ -140,6 +140,7 @@ const WorkspaceRepository = (() => {
       if(!r&&!problems.length)problems.push('No x64 or any variant');
       const image=g.find(x=>['Wallpaper','LockScreen'].includes(x.type));
       return {id:g[0].id,name:(r||g[0]).name,aliases:g[0].aliases,architecture:r?.architecture||'',version:r?.version||'',type:r?.type||g[0].type,
+        sha256:status==='ready'?r.sha256:'',
         hasImage:!!image,status,error:problems.join('. '),blocked:status!=='ready',verified:status==='ready'};
     });
   }

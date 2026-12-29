@@ -45,9 +45,18 @@ function commit(key, state) {
       if (BuilderComponents.isRepository(item.type)) D.removeComponent(project.parts, item);
     }
     if(project.reconnectCatalog && state.source !== 'builtin'){
-      // Bind the retained IDs only after the user explicitly connected a fresh catalog.
-      if(project.parts.apps)project.parts.apps.catalog=state.catalog;
+      // Bind the retained IDs only after the catalog dialog has checked all
+      // packages and obtained approval for each change.
+      const verified=Workspace.approvedCatalog(state.catalog);
+      if(!verified)return;
+      const apps=project.parts.apps;
+      if(apps){
+        const ids=new Map(verified.map(r=>[r.id.toLowerCase(),r.id]));
+        apps.repoSelected=apps.repoSelected.map(id=>ids.get(id.toLowerCase()));
+        apps.catalog=state.catalog;
+      }
       project.reconnectCatalog=false;
+      delete project.packages;
     }
     project.base = clone(state);
     Workspace.setSource(state.source === 'builtin' ? '' : state.catalog);

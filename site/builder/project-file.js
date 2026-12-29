@@ -3,7 +3,7 @@
 const DeploymentProject = (() => {
   'use strict';
   const C=BuilderCore, S=BuilderScopes, B=BuilderComponents, D=Deployment;
-  const format='OSDStageProject', version=2, maxBytes=5*1024*1024;
+  const format='OSDStageProject', version=3, maxBytes=5*1024*1024;
   const baseFields=['moduleSource','moduleVersion','modulePath','cache','windowsPath','final','cleanup',
     'preventSleep','logDirectory','resultDirectory','logPath','resultPath'];
   const officeFields=['officeMode','officeFallback','officeXmlPath','officeVersion','officeRemoveMsi','officeAcceptEula',
@@ -46,7 +46,7 @@ const DeploymentProject = (() => {
       }
     }
     requireValue(object(data)&&data.format===format,'Choose an OSDStage deployment project, not a catalog or manifest.');
-    requireValue(data.schemaVersion===1||data.schemaVersion===version,
+    requireValue([1,2,version].includes(data.schemaVersion),
       data.schemaVersion>version?'This project needs a newer Builder. Your current project is unchanged.':'Unsupported project format.');
     requireValue(validName(data.name),'Use a project name of 1 to 80 characters without file path symbols.');
     if(Object.hasOwn(data,'exportedAt')){
@@ -139,12 +139,13 @@ const DeploymentProject = (() => {
   // persist a readiness flag or trust one from a file.
   function review(project){
     const {parts,base}=project;
+    const saved=new Map(project.packages?.map(p=>[p.id.toLowerCase(),p.version]));
     return D.selections(project).map(item=>{
       const {id,type}=item;
       const builtin=type==='builtin';
       const state=builtin?singleApp(parts.apps,id):parts[type];
       if(project.reconnectCatalog&&(type==='repo'||B.isRepository(type))){
-        return {...item,pending:'Reconnect catalog'};
+        return {...item,version:saved.get(id.toLowerCase()),pending:'Reconnect catalog'};
       }
       if(type==='wifi'&&C.hasInlineWifiPassword(state)&&!state.wifiPassword){
         return {...item,pending:'Re-enter password'};
@@ -180,14 +181,71 @@ const DeploymentProject = (() => {
       if(settings.fileOperations)settings.fileOperations=settings.fileOperations.map(({_order,...row})=>({...row,order:_order}));
       return {id,settings};
     });
-    return {format,schemaVersion:version,name,foundation:pick(base,baseFields),
+    return {format,schemaVersion:2,name,foundation:pick(base,baseFields),
       catalogRequired:!!project.reconnectCatalog||base.source!=='builtin'||hasPackages(parts),components};
   }
   function hasPackages(parts){
     return !!parts.apps?.repoSelected?.length||Object.keys(parts).some(id=>B.isRepository(id));
   }
-  function serialize(project,name){
+  function selectedPackages(project){
+    return D.selections(project).filter(item=>item.type==='repo'||B.isRepository(item.type));
+  }
+  const validVersion=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9._+ -]{0,179}$/i.test(v)&&v.trim()===v;
+  const validHash=h=>typeof h==='string'&&/^[a-f0-9]{64}$/i.test(h);
+  function readPackages(project,records){
+    const selected=selectedPackages(project);
+    requireValue(Array.isArray(records)&&records.length>0&&records.length<=500&&records.length===selected.length,
+      'Expected one saved version and SHA-256 per selected package.');
+    const ids=new Set(selected.map(item=>item.id.toLowerCase())),seen=new Set();
+    return records.map(p=>{
+      shape(p,['id','version','sha256'],'a saved package');
+      requireValue(validID(p.id)&&ids.has(p.id.toLowerCase())&&!seen.has(p.id.toLowerCase())&&validVersion(p.version)&&validHash(p.sha256),
+        'Invalid, duplicate or unselected package in this project.');
+      seen.add(p.id.toLowerCase());
+      return {id:p.id,version:p.version,sha256:p.sha256.toLowerCase()};
+    });
+  }
+  // Only compare the manifest selected for this deployment. Never use an
+  // imported record to authorize a package or to resolve a catalog URL.
+  function comparePackages(project,rows){
+    const saved=new Map(project.packages?.map(p=>[p.id.toLowerCase(),p]));
+    const available=new Map(rows.map(row=>[row.id.toLowerCase(),row]));
+    return selectedPackages(project).map(item=>{
+      const {id}=item,previous=saved.get(id.toLowerCase());
+      const type=item.type==='repo'?'App':B.definitions[item.type].repositoryType;
+      const row=available.get(id.toLowerCase());
+      if(!row)return {id,previous,status:'missing',blocked:true};
+      if(row.status!=='ready'||!row.verified||row.blocked||row.type!==type||
+         !validVersion(row.version)||!validHash(row.sha256)){
+        return {id,previous,status:'invalid',blocked:true};
+      }
+      const current={id,version:row.version,sha256:row.sha256.toLowerCase()};
+      const status=!previous?'unknown':previous.version!==current.version?'version':
+        previous.sha256!==current.sha256?'hash':'unchanged';
+      return {id,previous,current,status,needsApproval:status==='version'||status==='hash'};
+    });
+  }
+  function serialize(project,name,rows){
     const data=toData(project,name);
+    // Keep format 2 for projects without package records. While disconnected
+    // preserve the saved references, filtered to selections still in the project.
+    if(hasPackages(project.parts)){
+      let packages;
+      if(project.reconnectCatalog&&project.packages){
+        const keep=new Map(selectedPackages(project).map(item=>[item.id.toLowerCase(),item.id]));
+        packages=project.packages.filter(p=>keep.has(p.id.toLowerCase())).map(p=>({...p,id:keep.get(p.id.toLowerCase())}));
+        requireValue(packages.length===keep.size,'Reconnect the catalog to check newly added package IDs before saving.');
+      }else if(!project.reconnectCatalog&&rows){
+        packages=comparePackages(project,rows).map(item=>{
+          requireValue(!item.blocked,'Check the package ID, version and manifest for '+item.id+' before saving.');
+          return item.current;
+        });
+      }
+      if(packages){
+        data.schemaVersion=version;
+        data.packages=readPackages(project,packages);
+      }
+    }
     const output=JSON.stringify({...data,exportedAt:new Date().toISOString()},null,2)+'\n';
     // Refuse to hand out a file that this version could not read back.
     open(output);
@@ -196,7 +254,8 @@ const DeploymentProject = (() => {
   function open(text){
     const data=parse(text),migrated=data.schemaVersion===1;
     const file=migrated?upgradeV1(data):data;
-    shape(file,['format','schemaVersion','name','foundation','catalogRequired','components'],'the project');
+    const recorded=file.schemaVersion===version;
+    shape(file,['format','schemaVersion','name','foundation','catalogRequired','components',...(recorded?['packages']:[])],'the project');
     shape(file.foundation,baseFields,'Foundation');
     const base=S.baseState(C.importSettings({schemaVersion:2,...file.foundation},APPS));
     requireValue(!S.validateBase(base).length,'Invalid Foundation settings.');
@@ -210,9 +269,12 @@ const DeploymentProject = (() => {
     requireValue(file.catalogRequired||!hasPackages(parts),'A repository selection needs a catalog.');
     requireValue(!parts.registry||!B.validate('registry',parts.registry,parts).length,'A registry setting conflicts with a selected Windows setting.');
     const project={base,parts,reconnectCatalog:file.catalogRequired};
+    if(recorded)project.packages=readPackages(project,file.packages);
     const notes=[];
     if(migrated)notes.push('Converted the earlier project format to format 2. Save a new copy to keep it.');
-    if(file.catalogRequired)notes.push('Reconnect your catalog under Content sources to validate the package IDs. No URL was saved.');
+    if(file.catalogRequired)notes.push(recorded?
+      'Reconnect your catalog in Content sources to compare the saved versions and SHA-256 hashes with the current manifests.':
+      'Reconnect your catalog in Content sources to validate package IDs. No versions or hashes were saved for comparison.');
     if(parts.wifi&&C.hasInlineWifiPassword(parts.wifi))notes.push('Enter your Wi-Fi password again in Components before downloading the script.');
     if(parts.wallpaper||parts.lockscreen)notes.push('Images use CSP only. Review registry fallback again if needed.');
     return {project,name:file.name,notes};
@@ -261,5 +323,5 @@ const DeploymentProject = (() => {
     }
     return toData({base:{moduleSource:'gallery',moduleVersion,final:finalAction,cache:'OSDCloud',cleanup:'OnSuccess',preventSleep:true},parts},old.name);
   }
-  return {serialize,open,review,hasPackages,maxBytes,validName};
+  return {serialize,open,review,comparePackages,hasPackages,maxBytes,validName};
 })();

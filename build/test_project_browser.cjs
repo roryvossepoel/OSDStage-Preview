@@ -218,3 +218,155 @@ test('Expired runtime stays editable and blocks PowerShell until explicitly repl
   checkOtherChoices(await code.textContent());
   assert.deepEqual(errors,[]);
 });
+
+const catalogOrigin='https://project-fixture.test';
+async function mockCatalog(page){
+  const manifest=(Id,PackageType,Architecture,digit)=>({
+    SchemaVersion:2,Id,PackageType,Architecture,Version:'1.0',SuccessCodes:[0],
+    Payload:{FileName:'Package.zip',Sha256:digit.repeat(64)}
+  });
+  const packages={
+    SampleApp:manifest('SampleApp','App','x64','a'),
+    SampleFont:manifest('SampleFont','Font','any','b')
+  };
+  const requests=[];
+  await page.route(catalogOrigin+'/**',route=>{
+    const url=new URL(route.request().url());
+    requests.push(url.pathname);
+    const json=url.pathname==='/catalog.json'?{
+      SchemaVersion:2,Packages:Object.values(packages).map(({Id,Architecture})=>({
+        Id,Architectures:[{Architecture,Manifest:Id+'/manifest.json'}]
+      }))
+    }:packages[url.pathname.split('/')[1]];
+    if(!json||url.pathname.endsWith('.zip'))return route.abort();
+    return route.fulfill({headers:{'access-control-allow-origin':'*'},json});
+  });
+  return {packages,requests};
+}
+
+async function loadProjectCatalog(page,bytes){
+  if(bytes){
+    await selectProject(page,bytes);
+    await page.locator('#project-confirm').click();
+  }
+  await page.locator('#foundation-continue').click();
+  await page.locator('#foundation-connect').click();
+  await page.locator('#workspace-url').fill(catalogOrigin+'/catalog.json?sig=PRIVATE');
+  await page.locator('#workspace-load').click();
+}
+
+async function connectCatalog(page,bytes){
+  await loadProjectCatalog(page,bytes);
+  await page.locator('#workspace-use').click();
+  await page.locator('#repository-continue').click();
+  await page.locator('#workspace-items').waitFor();
+}
+
+async function chooseCatalogItems(page){
+  const add=async(category,id,button)=>{
+    await page.locator(`[data-workspace-category="${category}"]`).click();
+    await page.locator(`[data-component-key="Repository:${id}"] [data-action="add"]`).click();
+    await page.locator(button).click();
+    await page.locator('#selection-list').getByText(id,{exact:true}).waitFor();
+  };
+  await add('apps','SampleApp','#app-dialog[open] #app-save');
+  await add('fonts','SampleFont','#inline-editor[open] #commit');
+  await page.locator('#inline-editor').waitFor({state:'detached'});
+}
+
+async function downloadProject(page){
+  await page.locator('#save-project').click();
+  const downloading=page.waitForEvent('download');
+  await page.locator('#project-confirm').click();
+  return fs.readFile(await (await downloading).path());
+}
+
+test('reconnecting requires explicit approval for each version or hash change and resets approval on rescan',async t=>{
+  const {page,errors}=await openBuilder(t);
+  const {packages,requests}=await mockCatalog(page);
+  await connectCatalog(page);
+  await chooseCatalogItems(page);
+  const script=await review(page),bytes=await downloadProject(page);
+  const original=JSON.parse(bytes);
+  assert.equal(original.schemaVersion,3);
+  assert.equal(original.packages.length,2);
+  assert.doesNotMatch(bytes.toString(),/PRIVATE|catalog\.json|Package\.zip|manifest\.json/);
+  packages.SampleApp.Version='2.0';
+  packages.SampleApp.Payload.Sha256='c'.repeat(64);
+  packages.SampleFont.Payload.Sha256='d'.repeat(64);
+  const list=page.locator('#package-review-list'),use=page.locator('#workspace-use');
+  const app=list.locator('[data-comparison="version"]'),font=list.locator('[data-comparison="hash"]');
+  await loadProjectCatalog(page,bytes);
+  await font.waitFor();
+  assert.match(await app.textContent(),/New version.*1\.0.*2\.0/);
+  assert.match(await font.textContent(),/Package changed.*unchanged/);
+  assert.equal(await page.locator('#review-code').textContent(),'');
+  assert(await use.isDisabled());
+  await page.setViewportSize({width:320,height:680});
+  await font.locator('summary').click();
+  assert.deepEqual(await font.locator('code').allTextContents(),['b'.repeat(64),'d'.repeat(64)]);
+  for(const selector of ['#workspace-repo-dialog','#workspace-repo-dialog .dialog-body','#package-review-list']){
+    assert(await page.locator(selector).evaluate(el=>el.scrollWidth<=el.clientWidth+1),selector);
+  }
+  await app.getByRole('checkbox').check();
+  assert(await use.isDisabled());
+  await page.locator('#workspace-load').click();
+  await page.locator('#package-review-list input:not(:checked)').nth(1).waitFor();
+  assert(await use.isDisabled());
+  await page.locator('#workspace-cancel').click();
+  await page.setViewportSize({width:1366,height:900});
+  assert.deepEqual(JSON.parse(await downloadProject(page)).packages,original.packages);
+  await page.locator('#repository-continue').click();
+  await page.locator('#review-step').click();
+  await page.locator('#review-view').waitFor();
+  assert(await page.locator('#review-output').isHidden());
+  assert.equal(await page.locator('#review-code').textContent(),'');
+  await loadProjectCatalog(page,bytes);
+  await app.getByRole('checkbox').check();
+  await font.getByRole('checkbox').check();
+  await use.click();
+  await page.locator('#workspace-use:text-is("Done")').click();
+  await page.locator('#repository-continue').click();
+  await page.locator('#workspace-items').waitFor();
+  assert.equal(await review(page),script);
+  const updated=await downloadProject(page);
+  assert.deepEqual(JSON.parse(updated).packages,[
+    {id:'SampleApp',version:'2.0',sha256:'c'.repeat(64)},
+    {id:'SampleFont',version:'1.0',sha256:'d'.repeat(64)}
+  ]);
+  await loadProjectCatalog(page,updated);
+  await list.locator('[data-comparison="unchanged"]').nth(1).waitFor();
+  assert.equal(await list.locator('input').count(),0);
+  assert.equal(await use.textContent(),'Done');
+  assert(!requests.some(r=>r.endsWith('.zip')));
+  assert.deepEqual(errors,[]);
+});
+
+test('missing packages block reconnect and older projects without hashes remain usable',async t=>{
+  const {page,errors}=await openBuilder(t);
+  const {packages}=await mockCatalog(page);
+  const file=JSON.parse(await fs.readFile(path.join(__dirname,'fixtures','package-review','package-review.osdstage.json')));
+  const list=page.locator('#package-review-list'),use=page.locator('#workspace-use');
+  await loadProjectCatalog(page,Buffer.from(JSON.stringify(file)));
+  await list.locator('[data-comparison="missing"]').waitFor();
+  assert.match(await list.textContent(),/SampleToolsNot found/);
+  assert(await use.isDisabled());
+  await page.locator('#workspace-cancel').click();
+  assert.deepEqual(JSON.parse(await downloadProject(page)).packages,file.packages);
+  await page.locator('[data-selection-key="repo:SampleTools"] [data-remove-item]').click();
+  await page.locator('#selection-remove-accept').click();
+  const older=JSON.parse(await downloadProject(page));
+  assert.equal(older.packages.length,2);
+  older.schemaVersion=2;
+  delete older.packages;
+  packages.SampleFont.Payload.Sha256='d'.repeat(64);
+  await loadProjectCatalog(page,Buffer.from(JSON.stringify(older)));
+  await list.locator('[data-comparison="unknown"]').nth(1).waitFor();
+  assert.equal(await list.locator('input').count(),0);
+  await use.click();
+  await page.locator('#repository-continue').click();
+  await page.locator('#workspace-items').waitFor();
+  assert.match(await review(page),/Add-OSDStageFont/);
+  assert.equal(JSON.parse(await downloadProject(page)).packages[1].sha256,'d'.repeat(64));
+  assert.deepEqual(errors,[]);
+});

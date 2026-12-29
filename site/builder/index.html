@@ -377,6 +377,11 @@
     </form>
     <p id="workspace-status" class="workspace-status" role="status" aria-live="polite"></p>
     <ol id="workspace-checks" class="workspace-checks" aria-label="Catalog validation progress"></ol>
+    <section id="workspace-package-review" aria-labelledby="package-review-heading" hidden>
+      <h3 id="package-review-heading" tabindex="-1">Saved packages</h3>
+      <p id="package-review-summary"></p>
+      <ul id="package-review-list"></ul>
+    </section>
     <details id="workspace-findings" hidden><summary id="workspace-findings-title">Validation details</summary><div id="workspace-findings-list" class="workspace-findings-list"></div></details>
     <div class="workspace-report-actions" id="workspace-report-actions" role="group" aria-label="Catalog validation results" hidden>
       <button type="button" class="project-action" id="workspace-download-report">Download report (JSON)</button>

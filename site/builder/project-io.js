@@ -70,10 +70,13 @@
     name.value=projectName;
     summary(snapshot);
     paragraph('Save an editable .osdstage.json file on this device. The PowerShell script and external files are separate.');
+    if(F.hasPackages(snapshot.parts))paragraph(snapshot.reconnectCatalog&&!snapshot.packages?
+      'Reconnect your catalog before saving to include package versions and hashes. Otherwise only the IDs will be saved.':
+      'The project includes the ID, version and manifest SHA-256 for each selected catalog package. These values are for comparison and do not pin a version during deployment.');
     paragraph('Wi-Fi passwords, catalog URLs and registry fallback consent are omitted. Review file contents, registry data and other text for sensitive values before sharing.');
     confirm.onclick=()=>{
       try{
-        const value=name.value.trim(),text=F.serialize(snapshot,value);
+        const value=name.value.trim(),text=F.serialize(snapshot,value,Workspace.catalogRows());
         const link=document.createElement('a');
         link.href=URL.createObjectURL(new Blob([text],{type:'application/json;charset=utf-8'}));
         link.download=value.replace(/\s+/g,'-')+'.osdstage.json';

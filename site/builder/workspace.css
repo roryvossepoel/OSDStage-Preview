@@ -121,6 +121,25 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-check-icon{width:26px;height:26px;flex:none;display:grid;place-items:center}
 .workspace-check-icon svg{width:26px;height:26px}
 .workspace-checks small{display:block;font-size:.875rem;color:var(--soft);margin-top:2px}
+#workspace-package-review{margin:1rem 0;font-size:var(--type-label);overflow-wrap:anywhere}
+#package-review-heading{font-size:var(--type-body);margin:0;color:var(--ink);scroll-margin-top:1.25rem}
+#workspace-package-review p{margin:.25rem 0 0;color:var(--soft);font-size:inherit;line-height:1.55}
+#package-review-list{margin:.75rem 0 0;padding:0;list-style:none;border:1px solid var(--builder-border);border-radius:.7rem;overflow:hidden}
+#package-review-list li{padding:.75rem 1rem;margin:0}
+#package-review-list li+li{border-top:1px solid var(--builder-border)}
+#package-review-list li>div{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:.2rem .75rem;color:var(--ink)}
+#package-review-list span{font-weight:650;color:var(--accent)}
+#package-review-list [data-comparison="unknown"] span{color:var(--soft)}
+#package-review-list [data-comparison="version"] span{color:light-dark(#115b9c,#9ccfff)}
+#package-review-list [data-comparison="hash"]{background:color-mix(in srgb,light-dark(#995111,#ffcc85) 7%,transparent)}
+#package-review-list [data-comparison="hash"] span{color:light-dark(#864206,#ffcc85)}
+#package-review-list :is([data-comparison="missing"],[data-comparison="invalid"]) span{color:light-dark(#a22f26,#ffa69f)}
+#package-review-list details{margin:.5rem 0 0;border:none;padding:0}
+#package-review-list summary{cursor:pointer;color:var(--accent);font-weight:600}
+#package-review-list details strong{display:block;margin-top:.5rem}
+#package-review-list code{display:block;font-size:var(--type-caption);white-space:normal;word-break:break-all}
+#package-review-list label{display:flex;align-items:center;gap:.6rem;min-height:44px;cursor:pointer;font-weight:600;color:var(--ink)}
+#package-review-list input{flex:none;inline-size:1.1rem;block-size:1.1rem;accent-color:var(--accent);margin:0}
 @media(prefers-reduced-motion:no-preference){.workspace-check-icon[data-check-state="running"] svg{animation:workspace-check-spin 1s linear infinite}}
 @keyframes workspace-check-spin{to{transform:rotate(360deg)}}
 .workspace-findings-list{max-height:210px;overflow:auto;overflow-wrap:anywhere}
