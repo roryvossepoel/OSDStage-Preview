@@ -1155,7 +1155,7 @@ const server=http.createServer(async(req,res)=>{
       }
       if(docPath==='guides.html'){
         const search=docsPage.getByRole('searchbox',{name:'Search documentation'}),list=docsPage.locator('.guide-list');
-        assert.equal(await docsPage.locator('.documentation-links a').count(),8);
+        assert.equal(await docsPage.locator('.documentation-links a').count(),9);
         const all=await list.locator('details').count();
         assert.equal(await docsPage.locator('main > .reference-note, main > .report-callout').count(),0);
         const results=list.locator('.docs-group[aria-labelledby="deployment-completion"] > #deployment-results');
@@ -1719,11 +1719,12 @@ const server=http.createServer(async(req,res)=>{
       const documentation=cancel.locator('..').locator('.dialog-documentation');
       if(await documentation.isVisible())await checkDocumentationAlignment(documentation);
     };
+    const componentGuide=file=>'../components/'+file.replace(/\.md$/,'.html');
     const checkAppDocumentation=async(dialog,file)=>{
       const link=dialog.locator('#app-documentation');
       assert.equal(await link.isVisible(),true);
       assert.equal(await link.textContent(),'Documentation');
-      assert.equal(await link.getAttribute('href'),docsBase+'docs/'+file);
+      assert.equal(await link.getAttribute('href'),componentGuide(file));
       assert.equal(await link.getAttribute('target'),'_blank');
       assert((await link.getAttribute('rel')).includes('noopener'));
       const position=await link.evaluate(el=>{const footer=el.parentElement;const r=footer.getBoundingClientRect(),a=el.getBoundingClientRect(),b=footer.querySelector('#app-save').getBoundingClientRect();return {left:Math.abs(a.left-r.left-parseFloat(getComputedStyle(footer).paddingLeft))<2,beforeSave:a.right<=b.left};});
@@ -1906,7 +1907,7 @@ const server=http.createServer(async(req,res)=>{
     await checkModalActions(inboxEditor.locator('[data-cancel]'),inboxEditor.locator('#commit'));
     const docsLink=inboxEditor.getByRole('link',{name:'Documentation',exact:true});
     assert.equal(await docsLink.isVisible(),true);
-    assert.equal(await docsLink.getAttribute('href'),docsBase+'docs/windows-inbox-cleanup.md');
+    assert.equal(await docsLink.getAttribute('href'),'../components/windows-inbox-cleanup.html');
     assert.equal(await docsLink.getAttribute('target'),'_blank');
     assert.equal(await docsLink.getAttribute('rel'),'noopener noreferrer');
     const docsBox=await docsLink.boundingBox(),cancelBox=await inboxEditor.locator('[data-cancel]').boundingBox();
@@ -2075,7 +2076,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await disableInput.getAttribute('placeholder'),'WorkFolders-Client\nSMB1Protocol');
     assert.equal(await featuresEditor.locator('#commit').isDisabled(),true);
     assert.equal(await featuresEditor.locator('#features-input-message').textContent(),'');
-    assert.equal(await featuresEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),docsBase+'docs/windows-features.md');
+    assert.equal(await featuresEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),'../components/windows-features.html');
     await checkModalActions(featuresEditor.locator('[data-cancel]'),featuresEditor.locator('#commit'));
     for(const action of ['enable','disable']){
       const help=featuresEditor.getByRole('button',{name:'Help: Features to '+action,exact:true});
@@ -2147,7 +2148,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await capRemove.getAttribute('placeholder'),'OpenSSH.Client~~~~0.0.1.0');
     assert.equal(await capabilityEditor.locator('#commit').isDisabled(),true);
     assert.equal(await capabilityEditor.locator('#capabilities-input-message').textContent(),'');
-    assert.equal(await capabilityEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),docsBase+'docs/windows-capabilities.md');
+    assert.equal(await capabilityEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),'../components/windows-capabilities.html');
     await checkModalActions(capabilityEditor.locator('[data-cancel]'),capabilityEditor.locator('#commit'));
     for(const action of ['add','remove']){
       const help=capabilityEditor.getByRole('button',{name:'Help: Capabilities to '+action,exact:true});
@@ -2232,7 +2233,7 @@ const server=http.createServer(async(req,res)=>{
     assert.match(await credentialWarning.textContent(),/plain text in XML files or the generated PowerShell script/);
     assert.match(await credentialWarning.textContent(),/Use with caution/);
     assert.equal(await wifiEditor.locator('#component-form').evaluate(el=>el.firstElementChild.classList.contains('wifi-credential-warning')),true);
-    assert.equal(await wifiEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),docsBase+'docs/wifi-staging.md');
+    assert.equal(await wifiEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),'../components/wifi-staging.html');
     assert.equal(await wifiEditor.locator('#commit').isDisabled(),true);
     const wifiHelp=wifiEditor.getByRole('button',{name:'Help: XML file path',exact:true});
     assert.deepEqual(await wifiHelp.evaluate(iconStyle),standardHelpStyle);
@@ -2314,7 +2315,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await registryEditor.locator('#registry-0-view').inputValue(),'Registry64');
     assert.equal(await registryEditor.locator('#commit').isDisabled(),true);
     assert.equal(await registryEditor.locator('#registry-input-message').textContent(),'');
-    assert.equal(await registryEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),docsBase+'docs/registry-staging.md');
+    assert.equal(await registryEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),'../components/registry-staging.html');
     await checkModalActions(registryEditor.locator('[data-cancel]'),registryEditor.locator('#commit'));
     const registryHelp=registryEditor.getByRole('button',{name:'Help: Registry key',exact:true});
     assert.deepEqual(await registryHelp.evaluate(iconStyle),standardHelpStyle);
@@ -2424,7 +2425,7 @@ const server=http.createServer(async(req,res)=>{
       await target.locator('[data-action="add"]').click();
       await settingsEditor.waitFor();
       assert.equal(await settingsEditor.locator('#component-title').textContent(),title);
-      assert.equal(await settingsEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),docsBase+'docs/'+doc);
+      assert.equal(await settingsEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),componentGuide(doc));
       await checkModalActions(settingsEditor.locator('[data-cancel]'),settingsEditor.locator('#commit'));
       for(const help of await settingsEditor.locator('.field-help-toggle').all())assert.deepEqual(await help.evaluate(iconStyle),standardHelpStyle);
       assert.equal(await settingsEditor.locator('.notice').count(),0);

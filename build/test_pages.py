@@ -9,6 +9,7 @@ import struct
 import unittest
 from urllib.parse import urlsplit, unquote
 from build_pages import ROOT, OUT, build, preview_title
+from component_guides import GUIDES
 
 class Document(HTMLParser):
     def __init__(self, text):
@@ -46,6 +47,16 @@ class Document(HTMLParser):
         if tag=='nav': self.main_nav=False
         if tag=='footer': self.in_footer=False
 
+COMPONENTS = {f'components/{g.slug}.html': g for g in GUIDES}
+
+
+def expected_title(route):
+    if route in COMPONENTS:
+        return COMPONENTS[route].title + ' · OSDStage'
+    source = (ROOT / 'site' / route).read_text(encoding='utf-8')
+    return unescape(re.search(r'<title>(.*?)</title>', source, re.I | re.S)[1])
+
+
 class PagesTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -56,10 +67,9 @@ class PagesTests(unittest.TestCase):
         self.assertEqual(preview_title('<title>Preview | OSDStage</title>'), '<title>Preview | OSDStage</title>')
         prefix = 'Preview | ' if os.environ.get('OSDSTAGE_DOCS_REF', 'main') != 'main' else ''
         for page in self.docs:
-            source = (ROOT / 'site' / page.relative_to(OUT)).read_text(encoding='utf-8')
-            original = re.search(r'<title>(.*?)</title>', source, re.I | re.S).group(1)
+            original = expected_title(page.relative_to(OUT).as_posix())
             generated = re.search(r'<title>(.*?)</title>', page.read_text(encoding='utf-8'), re.I | re.S).group(1)
-            self.assertEqual(generated, prefix + original, page.name)
+            self.assertEqual(unescape(generated), prefix + original, page.name)
 
     def test_share_image_is_a_bundled_rgb_png(self):
         image = 'assets/osdstage-share.png'
@@ -85,8 +95,7 @@ class PagesTests(unittest.TestCase):
                     route = 'builders/index.html'
                 url = 'https://osdstage.com/' + re.sub(r'index\.html$', '', route)
                 self.assertEqual(doc.canonical, [url])
-                source = (ROOT / 'site' / route).read_text(encoding='utf-8')
-                title = unescape(re.search(r'<title>(.*?)</title>', source, re.I | re.S)[1])
+                title = expected_title(route)
                 description, = [v for kind, key, v in self.docs[OUT / route].metadata
                                 if (kind, key) == ('name', 'description')]
                 self.assertTrue(description)
@@ -106,7 +115,7 @@ class PagesTests(unittest.TestCase):
                 self.assertCountEqual(cards, expected)
 
     def test_navigation_and_local_links_under_project_subpath(self):
-        self.assertEqual(len(self.docs),19)
+        self.assertEqual(len(self.docs), 19 + 1 + len(COMPONENTS))
         for p,d in self.docs.items():
             with self.subTest(page=p.name):
                 self.assertEqual(d.lang,'en');self.assertEqual(d.h1,1);self.assertEqual(d.main,1)
@@ -130,7 +139,7 @@ class PagesTests(unittest.TestCase):
                     elif u.fragment and target in self.docs:
                         self.assertIn(unquote(u.fragment),self.docs[target].ids)
     def test_shared_navigation_assets_are_content_versioned(self):
-        names = ('site.css', 'site.js', 'home.css', 'report.css', 'authoring.css', 'workflow.css', 'workflow.js', 'troubleshooting.css', 'troubleshooting.js', 'commands.css', 'commands.js')
+        names = ('site.css', 'site.js', 'home.css', 'report.css', 'authoring.css', 'workflow.css', 'workflow.js', 'troubleshooting.css', 'troubleshooting.js', 'commands.css', 'commands.js', 'components.css', 'components.js')
         versions = {name: 'v=' + hashlib.sha256((OUT / 'assets' / name).read_bytes()).hexdigest()[:16]
                     for name in names}
         seen = set()
@@ -155,7 +164,9 @@ class PagesTests(unittest.TestCase):
                     expected.add('home.css')
                 if page.parent.name in ('catalog-builder', 'package-builder'):
                     expected.add('authoring.css')
-                if 'assets/report.css' in (ROOT / 'site' / page.relative_to(OUT)).read_text(encoding='utf-8'):
+                if page.parent.name == 'components':
+                    expected.update(('components.css', 'components.js', 'report.css'))
+                elif 'assets/report.css' in (ROOT / 'site' / page.relative_to(OUT)).read_text(encoding='utf-8'):
                     expected.add('report.css')
                 self.assertEqual(present, expected, f'Content-versioned assets missing in {page}')
         self.assertEqual(seen, set(names))
@@ -240,6 +251,31 @@ class PagesTests(unittest.TestCase):
         self.assertIn('Runtime.log', page)
         self.assertIn('Latest.json', page)
         self.assertIn('Client.log', page)
+
+    def test_component_guides_match_source_examples_and_catalog(self):
+        index = self.docs[OUT / 'components/index.html']
+        self.assertEqual(len(COMPONENTS), 27)
+        cards = [key for guide in GUIDES for key in guide.cards]
+        self.assertEqual(len(cards), 34)
+        self.assertEqual(len(set(cards)), len(cards))
+        for page in ['commands.html', 'guides.html']:
+            self.assertIn('components/', self.docs[OUT / page].links)
+        for route, guide in COMPONENTS.items():
+            with self.subTest(page=route):
+                self.assertIn(guide.slug + '.html', index.links)
+                page = OUT / route
+                html = page.read_text(encoding='utf-8')
+                links = self.docs[page].links
+                for card in guide.cards:
+                    self.assertIn('../builder/#/browse/' + card, links)
+                self.assertTrue(any(link.startswith('../commands.html#') for link in links))
+                self.assertIn('class="component-toc"', html)
+                self.assertIn('class="component-commands"', html)
+                self.assertNotIn('<!-- guides -->', html)
+                source = (ROOT / 'docs' / (guide.slug + '.md')).read_text(encoding='utf-8-sig')
+                original = [(lang, code) for _, lang, code in re.findall(r'^(```|~~~)(\w+)\n(.*?)\n\1$', source, re.M | re.S)]
+                actual = re.findall(r'<pre><code data-language="(\w+)">(.*?)</code></pre>', html, re.S)
+                self.assertEqual([(lang, unescape(code)) for lang, code in actual], original)
 
     def test_reference_covers_all_exports_and_every_reviewed_example(self):
         source = (ROOT/'OSDStage.psd1').read_text(encoding='utf-8-sig')

@@ -6,6 +6,7 @@ import re
 import subprocess
 
 from command_builder import builder_target
+from component_guides import guide_for_command
 
 
 ICONS = {
@@ -95,6 +96,9 @@ def render_command(command):
     if url:
         title = 'View in catalog' if '/browse/' in url else 'Open Builder'
         builder = f'<a class="text-link" href="{escape(url)}">{title}</a>'
+    guide = guide_for_command(name)
+    if guide:
+        builder += f'<a class="text-link" href="components/{guide.slug}.html">Component guide</a>'
     category = escape(command['category'])
     display_name = name.replace('OSDStage', 'OSDStage<wbr>')
     params = ''.join(parameter(p, command['sets']) for p in command['parameters'])

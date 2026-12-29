@@ -35,7 +35,7 @@ navPanel?.querySelectorAll('.site-nav > a').forEach(link => {
 // One shared documentation disclosure; the original Documentation link is
 // the no-JavaScript fallback. The destination URLs work at any page depth.
 const documentationLink = navPanel?.querySelector('[data-documentation-link]');
-const pathPrefix = document.body.matches('.catalog-page, .builder-page, .authoring-page') ? '../' : '';
+const pathPrefix = document.body.matches('.catalog-page, .builder-page, .authoring-page, .component-index, .component-page') ? '../' : '';
 // Keep navigation inside an active Builder project in the same document.
 const workspaceLink = document.body.matches('.workspace-preview-page') ? '' : pathPrefix+'builder/';
 const builderLink = workspaceLink || '#/start';
@@ -493,7 +493,7 @@ function powerShellTokens(source) {
   return fragment;
 }
 function highlightPowerShell(code) {
-  if (code.dataset.highlighted === 'true') return;
+  if (code.dataset.highlighted === 'true' || (code.dataset.language && code.dataset.language !== 'powershell')) return;
   const source = code.textContent;
   const fragment = document.createDocumentFragment();
   source.split('\n').forEach((line, index) => {
@@ -511,7 +511,7 @@ function highlightPowerShell(code) {
   code.dataset.highlighted = 'true';
 }
 document.querySelectorAll('.code-block pre code, .preview-code pre code').forEach(highlightPowerShell);
-const quickstartToc = document.querySelector('.quickstart-toc');
+const quickstartToc = document.querySelector('.quickstart-toc, .component-toc');
 if (quickstartToc) {
   const links = [...quickstartToc.querySelectorAll('a[href^="#"]')];
   const sections = links.map(link => document.getElementById(link.hash.slice(1)));

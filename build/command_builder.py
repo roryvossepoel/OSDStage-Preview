@@ -24,8 +24,12 @@ def _catalog_targets():
 _COMPONENTS = _catalog_targets()
 
 
+def catalog_key(name):
+    return _COMPONENTS.get(name)
+
+
 def builder_target(name):
     if name == 'Set-OSDStageConfiguration':
         return 'builder/#/start'
-    key = _COMPONENTS.get(name)
+    key = catalog_key(name)
     return f'builder/#/browse/{key}' if key else None

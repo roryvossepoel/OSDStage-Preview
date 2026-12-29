@@ -392,6 +392,9 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-card.is-browse:is(:hover,:focus-within){border-color:var(--builder-border);box-shadow:0 4px 16px #16463412}
 .workspace-card.is-browse .workspace-card-head{align-items:center}
 .workspace-card.is-browse .workspace-card-name p{font-size:var(--type-compact)}
+/* Let the guide open independently of the card-wide details button. */
+.workspace-card.is-browse .workspace-guide-link{position:relative;z-index:3;min-height:28px;margin-top:4px;font-size:var(--type-label);font-weight:600}
+.workspace-guide-link:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* Expand the info button hit area without changing the popover anchor. */
 .workspace-card.is-browse>.field-help-toggle{position:static;align-self:center;color:var(--accent)}
 .workspace-card.is-browse>.field-help-toggle::after{content:"";position:absolute;inset:0;border-radius:12px}

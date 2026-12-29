@@ -82,6 +82,7 @@ jobs:
         run: |
           node --check site/assets/site.js
           node --check site/assets/commands.js
+          node --check site/assets/components.js
           node --check site/assets/workflow.js
           node --check site/assets/troubleshooting.js
           node --check site/catalog/app.js
@@ -133,6 +134,10 @@ jobs:
         working-directory: source
         run: node --test build/test_commands_browser.cjs build/test_command_builder.cjs
 
+      - name: Check component guides, catalog links and PowerShell examples
+        working-directory: source
+        run: node --test build/test_components_browser.cjs
+
       - name: Check responsive navigation and workspace in Chromium
         working-directory: source
         run: node build/test_workspace_browser.cjs
@@ -159,6 +164,8 @@ jobs:
           test -f source/dist/site/deployment-workflow.html
           test -f source/dist/site/troubleshooting.html
           test -f source/dist/site/commands.html
+          test -f source/dist/site/components/index.html
+          test -f source/dist/site/components/windows-update.html
           test -f source/dist/site/builder/index.html
           test -f source/dist/site/catalog-builder/index.html
           test -f source/dist/site/package-builder/index.html
@@ -171,7 +178,8 @@ jobs:
           checks = {quote(p.relative_to(root).as_posix()): hashlib.sha256(p.read_bytes()).hexdigest()
                     for p in sorted(root.rglob('*')) if p.is_file() and p.name not in ('.nojekyll', 'CNAME')}
           for path in ('assets/site.css', 'assets/site.js', 'assets/home.css', 'assets/report.css', 'assets/workflow.css', 'assets/workflow.js',
-                       'assets/troubleshooting.css', 'assets/troubleshooting.js', 'assets/commands.css', 'assets/commands.js'):
+                       'assets/troubleshooting.css', 'assets/troubleshooting.js', 'assets/commands.css', 'assets/commands.js',
+                       'assets/components.css', 'assets/components.js'):
               checks[f'{path}?v={checks[path][:16]}'] = checks[path]
           print('site_hashes=' + json.dumps(checks))
           PYTHON

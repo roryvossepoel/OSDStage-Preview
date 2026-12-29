@@ -372,10 +372,10 @@ const componentExamples={
  scripts:{repositoryIds:'ExampleScript\nSecondScript'}
 };
 test('every configuration editor links to its existing command documentation',()=>{
- const root='https://github.com/roryvossepoel/OSDStage/blob/main/docs/';
+ const root='../components/';
  for(const [type,definition] of Object.entries(B.definitions)){
   assert.match(definition.documentation,/^[a-z0-9-]+\.md$/);
-  assert.equal(B.documentationUrl(type),root+definition.documentation);
+  assert.equal(B.documentationUrl(type),root+definition.documentation.replace(/\.md$/,'.html'));
   const source=fs.readFileSync(path.join(__dirname,'../docs',definition.documentation),'utf8');
   const commands=B.commands(type,componentExamples[type]).filter(c=>c.name.startsWith('Add-OSDStage'));
   assert.ok(commands.some(c=>source.includes(c.name)),type+' must link to the corresponding command guide');
@@ -383,17 +383,17 @@ test('every configuration editor links to its existing command documentation',()
  assert.equal(B.documentationUrl('unknown'),'');
  assert.equal(B.documentationUrl('__proto__'),'');
 });
-test('every built-in app links to its existing GitHub command documentation',()=>{
- const root='https://github.com/roryvossepoel/OSDStage/blob/main/docs/';
+test('every built-in app links to the local guide for its source document',()=>{
+ const root='../components/';
  const expected={Microsoft365Apps:'microsoft-365-apps.md',MicrosoftTeams:'microsoft-teams.md',AdobeAcrobatUnified:'adobe-acrobat.md',GoogleChromeEnterprise:'google-chrome.md',MozillaFirefoxEnterprise:'mozilla-firefox.md',CiscoWebex:'cisco-webex.md',ZoomWorkplace:'zoom-workplace.md','7Zip':'7zip.md',VisualStudioCode:'visual-studio-code.md',VisualCRedist:'runtime-prerequisites.md',DotNetRuntime:'runtime-prerequisites.md',DotNetStandaloneRuntime:'runtime-prerequisites.md',DotNetDesktopRuntime:'runtime-prerequisites.md',MicrosoftCompanyPortal:'microsoft-company-portal.md',CMTraceOpen:'cmtrace-open.md'};
  assert.deepEqual(Object.keys(expected).sort(),Object.keys(C.APP_OPTIONS).sort());
  for(const [id,file] of Object.entries(expected)){
-  assert.equal(C.appDocumentationUrl(id),root+file);
+  assert.equal(C.appDocumentationUrl(id),root+file.replace(/\.md$/,'.html'));
   assert(fs.existsSync(path.join(__dirname,'../docs',file)),file);
  }
- assert.equal(C.appDocumentationUrl('unknown'),root+'built-in-apps.md');
- assert.equal(C.appDocumentationUrl('__proto__'),root+'built-in-apps.md');
- assert.equal(C.appDocumentationUrl('MicrosoftTeams',true),root+'repository.md');
+ assert.equal(C.appDocumentationUrl('unknown'),'../guides.html#apps');
+ assert.equal(C.appDocumentationUrl('__proto__'),'../guides.html#apps');
+ assert.equal(C.appDocumentationUrl('MicrosoftTeams',true),root+'repository.html');
 });
 test('every catalog configuration item has a builder with the exact catalog icon',()=>{
  const metadata=JSON.parse(fs.readFileSync(path.join(__dirname,'../metadata/builtins.json'),'utf8'));

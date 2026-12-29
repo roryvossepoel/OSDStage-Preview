@@ -24,6 +24,14 @@ The [command reference](site/commands.html) uses the pinned module inputs. The b
 
 [The renderer](build/command_reference.py) writes static HTML. Share a command with `commands.html#Add-OSDStageWindowsUpdate`. [Catalog links](build/command_builder.py) open a filtered view without adding the component. Run `node --test build/test_commands_browser.cjs build/test_command_builder.cjs` after the site build to check search, examples and catalog destinations.
 
+## Maintain component guides
+
+[Component guides](site/components/index.html) lists the guides available from the catalog and the Deployment Builder. Each source file in the pinned module's `docs/` directory generates a page under `components/`. For example, `docs/windows-update.md` becomes `components/windows-update.html`. Edit the source document in OSDStage when the article or an example needs to change. Update the reviewed module revision here to pick up that change.
+
+[The guide directory](build/component_guides.py) supplies short summaries and maps shared documents to the individual catalog cards. [The Markdown renderer](build/component_markdown.py) uses PowerShell 7 to convert the documents and check the syntax of PowerShell examples without executing them. Keep the public command mappings, Builder documentation links and catalog filters aligned when adding components.
+
+Run the page tests and `node --test build/test_components_browser.cjs` after building the site. These check the generated examples against the source, follow links in both directions and verify that viewing documentation leaves the current deployment intact.
+
 ## Maintain troubleshooting
 
 Edit [the symptom list](build/troubleshooting.json) to update the [troubleshooting page](site/troubleshooting.html). Keep symptom IDs stable for shared links. Each workflow step links to one primary symptom. Mark additional symptoms for the same step with `secondary: true`. The [renderer](build/troubleshooting.py) uses the workflow phases, documented paths and reviewed PowerShell checks. Keep diagnostics read-only and limit the recovery example to a plan preview.
