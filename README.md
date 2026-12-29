@@ -12,6 +12,12 @@ The [preview workflow](.github/workflows/preview.yml) uses this repository's web
 
 Preview has its own GitHub Pages environment and domain. There is no scheduled sync. Changes in either repository stay on its own website until explicitly transferred.
 
+## Maintain the deployment workflow
+
+The [workflow page](site/deployment-workflow.html) is built as static HTML. Edit the short step explanations and local guide links in [workflow.json](build/workflow.json). The [renderer](build/workflow.py) reads the PowerShell examples and default locations from the reviewed module docs in the preview build. Change examples at the source. When the module input changes, check the handoffs against the end-to-end flow in its architecture guide.
+
+Run the page tests and `node --test build/test_workflow_browser.cjs` on the built site. Check both views, the direct link to Windows Update and the printed guide. The public page needs no access to the repository to display the workflow.
+
 ## Maintain project compatibility
 
 The deployment Builder reads project formats 1, 2 and 3. Format 1 migrates to format 2. Saving uses format 2 unless package versions and hashes are included, in which case it uses format 3. Opening a file never overwrites it.

@@ -106,7 +106,7 @@ class PagesTests(unittest.TestCase):
                 self.assertCountEqual(cards, expected)
 
     def test_navigation_and_local_links_under_project_subpath(self):
-        self.assertEqual(len(self.docs),16)
+        self.assertEqual(len(self.docs),17)
         for p,d in self.docs.items():
             with self.subTest(page=p.name):
                 self.assertEqual(d.lang,'en');self.assertEqual(d.h1,1);self.assertEqual(d.main,1)
@@ -127,7 +127,7 @@ class PagesTests(unittest.TestCase):
                     elif u.fragment and target in self.docs:
                         self.assertIn(unquote(u.fragment),self.docs[target].ids)
     def test_shared_navigation_assets_are_content_versioned(self):
-        names = ('site.css', 'site.js', 'home.css', 'report.css', 'authoring.css')
+        names = ('site.css', 'site.js', 'home.css', 'report.css', 'authoring.css', 'workflow.css', 'workflow.js')
         versions = {name: 'v=' + hashlib.sha256((OUT / 'assets' / name).read_bytes()).hexdigest()[:16]
                     for name in names}
         seen = set()
@@ -142,6 +142,8 @@ class PagesTests(unittest.TestCase):
                     seen.add(name)
             if doc.nav_links:
                 expected = set(names[:2])
+                if page == OUT / 'deployment-workflow.html':
+                    expected.update(('workflow.css','workflow.js'))
                 if page == OUT / 'index.html':
                     expected.add('home.css')
                 if page.parent.name in ('catalog-builder', 'package-builder'):
@@ -181,6 +183,56 @@ class PagesTests(unittest.TestCase):
         example_version=report['Module']['Version']
         html=(OUT/'examples/DeliveryReport.html').read_text()
         self.assertIn(f"Fictional example &middot; {example_version}</span>",html)
+
+
+    def test_deployment_workflow_links_and_contract(self):
+        page = 'deployment-workflow.html'
+        for origin in ('index.html', 'guides.html', 'get-started.html'):
+            self.assertIn(page, self.docs[OUT/origin].links)
+        menu = (OUT / 'assets/site.js').read_text()
+        self.assertIn("'deployment-workflow.html'", menu)
+        self.assertNotIn('architecture.md#end-to-end-flow', menu)
+        text = (OUT / page).read_text()
+        self.assertNotIn('<!-- workflow-', text)
+        self.assertNotRegex(text, r'\{[a-z_]+\}')
+        self.assertEqual(re.findall(r'<article class="flow-step" id="([^"]+)"', text), [
+            'windows', 'staging', 'validation', 'first-boot', 'preinstall', 'installation',
+            'windows-update', 'results', 'oobe'])
+        commands = set(re.findall(r'\b[A-Z][a-z]+-OSDStage\w+', text))
+        manifest = (ROOT / 'OSDStage.psd1').read_text(encoding='utf-8-sig')
+        for command in commands - {'Invoke-OSDStagePreInstall', 'Invoke-OSDStageRunner'}:
+            self.assertIn(f"'{command}'", manifest)
+        reference = (ROOT / 'docs/repository-availability.md').read_text()
+        self.assertIn('Package/Install.ps1', reference)
+        self.assertIn('Package/Install.ps1', text)
+        self.assertIn('Test-OSDStageDeployment', commands)
+        self.assertIn('Add-OSDStageWindowsUpdate', commands)
+
+    def test_workflow_tracks_the_documented_handoff(self):
+        # If module documentation moves a handoff, review the ordering and explanations together.
+        source = (ROOT/'docs/architecture.md').read_text()
+        overview = source.split('## End-to-end flow', 1)[1].split('## ', 1)[0]
+        events = ['WinPE', 'SetupComplete', 'PreInstall', 'Runner', 'Windows Update', 'delivery report', 'OOBE']
+        positions = [overview.index(event) for event in events]
+        self.assertEqual(positions, sorted(positions))
+        steps = json.loads((ROOT/'build/workflow.json').read_text())
+        self.assertEqual([step['phase'] for step in steps], ['WinPE']*3 + ['First boot'] + ['SetupComplete']*4 + ['OOBE'])
+        self.assertEqual([step['id'] for step in steps if step.get('optional')], ['windows-update'])
+
+    def test_workflow_uses_documented_examples_and_paths(self):
+        page = unescape((OUT/'deployment-workflow.html').read_text())
+        guide = (ROOT/'docs/getting-started.md').read_text()
+        updates = (ROOT/'docs/windows-update.md').read_text()
+        runtime = (ROOT/'docs/runtime.md').read_text()
+        examples = re.findall(r'<pre><code>(.*?)</code></pre>', page, re.S)
+        self.assertEqual(len(examples), 3)
+        for snippet, source in zip(examples, [guide, updates, guide]):
+            self.assertIn('```powershell\n' + snippet + '\n```', source)
+        for path in re.findall(r'```text\n([^\n]*(?:Runtime\.log|Latest\.json|Client\.log))\n```', runtime):
+            self.assertIn(path, page)
+        self.assertIn('Runtime.log', page)
+        self.assertIn('Latest.json', page)
+        self.assertIn('Client.log', page)
 
     def test_builder_is_linked_from_homepage(self):
         for name in ['index.html','deployment.html','apps-builder.html','component.html']:
