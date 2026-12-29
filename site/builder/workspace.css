@@ -505,3 +505,10 @@ body:not(.workspace-deployment-page) :is(#project-reconnect,#project-import-stat
   .project-file-tools .project-action{font-size:var(--type-caption);padding:.45rem}
   .project-file-tools .project-action svg{display:none}
 }
+
+#workspace-intro a{font-weight:600;text-decoration:underline;text-underline-offset:3px}
+#component-target{
+  margin:0 0 20px;max-width:90ch;padding:12px 16px;font-size:var(--type-compact);
+  line-height:1.55;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;
+  color:var(--ink);background:var(--builder-selection)
+}

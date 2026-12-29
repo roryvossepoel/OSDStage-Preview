@@ -1,46 +1,36 @@
-/* The directory and the guides use the same reading surface as Documentation. */
-:is(.component-index,.component-page) .docs-layout{padding-bottom:54px}
-:is(.component-index,.component-page) main :is(button,a,[tabindex]):focus-visible{
+/* Keep component actions visible above the article on desktop and mobile. */
+.component-page .docs-layout{padding-bottom:54px}
+.component-page main :is(button,a,select,[tabindex]):focus-visible{
   outline:2px solid var(--doc-accent);outline-offset:3px
 }
-.component-index .docs-search-field svg,.guide-catalog svg{
-  flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;
+.guide-catalog svg{
+  flex:none;fill:none;stroke:currentColor;stroke-width:1.75;
   stroke-linejoin:round;stroke-linecap:round
 }
-.component-index main .docs-topics a{grid-template-columns:1fr auto}
-.component-index .docs-search-status{margin:4px 0}
-.component-group+.component-group{margin-top:32px}
-.component-group h2,.component-prose h2{
+.component-prose h2{
   margin:0 0 16px;font-size:var(--type-section);font-weight:680;letter-spacing:-.025em;
   color:var(--doc-ink);line-height:1.3;scroll-margin-top:24px
 }
-.component-group>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.component-entry,.component-article{
+.component-article{
   background:var(--doc-card);border:1px solid var(--reading-border);
   border-radius:var(--reading-radius);box-shadow:0 3px 12px #16463408;
   overflow-wrap:anywhere;min-width:0;color:var(--doc-muted)
 }
-.component-entry{
-  display:grid;grid-template-columns:36px minmax(0,1fr) 10px;align-items:center;
-  gap:15px;padding:18px;line-height:1.45
-}
-.component-entry::after,.component-toc button::after{
+.component-toc button::after{
   content:"";width:8px;height:8px;display:block;border:solid var(--doc-accent);
   border-width:1.75px 1.75px 0 0;transform:rotate(45deg)
 }
-.component-entry strong{font-size:1.0625rem;letter-spacing:-.012em;font-weight:650;color:var(--doc-ink)}
-.component-entry small{display:block;color:var(--doc-muted);margin-top:4px;font-size:var(--type-compact)}
-.component-entry:hover{border-color:var(--reading-accent);text-decoration:none;box-shadow:0 6px 18px #1357440c}
-.component-entry:hover strong{color:var(--doc-accent)}
-.component-index main [hidden]{display:none}
 .component-heading{display:flex;align-items:center;justify-content:space-between;gap:26px}
 .component-heading .page-intro{min-width:0;overflow-wrap:anywhere}
 .component-heading h1{display:flex;align-items:center;gap:16px}
 .component-heading .eyebrow span{margin-left:7px}
 .component-heading .eyebrow a{letter-spacing:inherit}
 .component-heading .lead{max-width:78ch}
-.guide-catalog{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px}
-.guide-catalog span{width:100%;text-align:right;font-size:var(--type-label);font-weight:600;color:var(--doc-muted)}
+.guide-catalog{display:grid;grid-template-columns:auto auto;flex:none;gap:10px}
+.guide-choice{
+  grid-column:1/-1;width:100%;min-width:0;min-height:44px;font:inherit;font-size:var(--type-compact);
+  background:var(--doc-card);color:var(--doc-ink);border:1px solid var(--reading-border);border-radius:8px;padding:8px 12px
+}
 .guide-catalog .button{gap:10px;font-size:var(--type-compact);min-height:44px;padding:10px 16px}
 .guide-catalog .button.secondary{color:var(--doc-accent);background:var(--doc-card);border-color:var(--reading-border)}
 .guide-catalog .button.secondary:hover{border-color:var(--reading-accent);background:var(--topic-hover)}
@@ -89,14 +79,10 @@
 .component-table td{border-top:1px solid var(--doc-border)}
 .component-table tr:nth-child(even){background:var(--doc-code)}
 .component-end{justify-content:space-between;border-top:1px solid var(--doc-border);margin-top:30px;padding-top:20px;font-weight:600}
-@media(min-width:62.01rem) and (max-width:76rem){
-  .component-group>div{grid-template-columns:minmax(0,1fr)}
-}
 @media(max-width:62rem){
   .component-heading{display:block;padding-bottom:24px}
   .component-page main .component-heading .page-intro{padding-bottom:18px}
-  .guide-catalog{justify-content:flex-start}
-  .guide-catalog span{text-align:left}
+  .guide-catalog{width:fit-content;max-width:100%}
   .component-toc{margin-bottom:16px}
   .component-toc:has(button) h2,.component-page main .component-toc.collapsed a{display:none}
   .component-toc button{
@@ -105,19 +91,20 @@
     border-radius:10px;padding:10px 16px;border:1px solid var(--reading-border)
   }
   .component-toc button[aria-expanded=true]::after{transform:rotate(135deg)}
-  .component-index .docs-search-status{position:static}
+
 }
 @media(max-width:46rem){
-  .component-group>div{grid-template-columns:minmax(0,1fr);gap:10px}
-  .component-group h2,.component-prose h2{font-size:var(--type-card)}
-  .component-entry{padding:14px;gap:12px}
+  .component-prose h2{font-size:var(--type-card)}
   .component-heading h1{gap:12px}
   .component-heading .eyebrow .guide-group{display:none}
   .component-heading h1 img{width:36px;height:36px}
   .component-article{--pad:16px}
   .component-commands a{font-size:var(--type-compact);padding:9px}
-  .component-prose,.component-entry small{font-size:var(--type-compact)}
+  .component-prose{font-size:var(--type-compact)}
   .component-table :is(th,td){padding:10px;min-width:7rem}
+}
+@media(max-width:26rem){
+  .guide-catalog{grid-template-columns:minmax(0,1fr);width:100%}
 }
 @media print{
   .component-page .docs-sidebar,.component-page .guide-catalog,.component-end,.component-page .copy-code{display:none}

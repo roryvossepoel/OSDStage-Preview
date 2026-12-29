@@ -31,7 +31,9 @@ const Workspace = (() => {
   let source='', rows=[], metadata=[], candidate=null, controller=null, busy=false, trigger=null, disconnectTrigger=null;
   const pageSize=40;
   let catalogCategory='all', catalogSource='all', catalogArchitecture='', limit=pageSize, displayed=[];
-  let linkedComponent='';
+  let linkedComponent='', exactLink=false;
+  const guideIndex=JSON.parse($('guide-index')?.textContent || '{}');
+  const normalizeSearch=value=>value.toLowerCase().replace(/[^a-z0-9+]/g,'');
   const categoryTypes={apps:'App',settings:'Configuration',drivers:'Driver',fonts:'Font',certificates:'Certificate',scripts:'Script'};
   let scanState={catalog:'pending',manifests:'pending',connection:'pending'};
   const descriptions={
@@ -386,17 +388,16 @@ const Workspace = (() => {
       const icon=m.IconUrl?('../metadata/icons/'+m.IconUrl.split('/').pop()):app?.IconData||(route?'../metadata/icons/'+route[1].icon+'.svg':'');
       return [{id:m.Id,packageId:m.CatalogId||m.Id,name:m.Id==='WindowsUpdate'?'Windows Update':(m.DisplayName||m.Id),source:'Built-in',type:app?'App':'Configuration',arch:m.Architectures||[],vendor:m.Vendor||'OSDStage',icon,command:m.RuntimeType?m.AddCommand+' -RuntimeType '+m.RuntimeType:m.AddCommand||'',docs:route?BuilderComponents.documentationUrl(route[0]):BuilderCore.appDocumentationUrl(m.Id),description:descriptions[m.Id]||route?.[1].description||'Windows configuration',route:route?.[0],app:!!app,acquisition:m.Acquisition,cachePath:m.CachePath,syncPhase:m.SyncPhase,syncCommand:m.SyncCommand}];
     });
-    // These are shortcuts to the existing registry package, not separate Catalog packages.
-    if(page!=='browse'){
-      const settings=definitions.filter(([,d])=>d.preset).map(([route,d])=>({
-        id:d.builderId,name:d.title,source:'Built-in',type:'Configuration',route,
-        icon:'../metadata/icons/'+d.icon+'.svg',vendor:'OSDStage',arch:[],keywords:d.preset.question,
-        command:'Add-OSDStageRegistryValue',docs:BuilderComponents.documentationUrl(route),
-        description:d.description,packageId:'RegistrySettings'
-      }));
-      const registry=items.findIndex(i=>i.route==='registry');
-      items.splice(registry<0?items.length:registry,0,...settings);
-    }
+    // Presets use the registry package and its supported architectures.
+    const registry=items.findIndex(i=>i.route==='registry');
+    const settings=definitions.filter(([,d])=>d.preset).map(([route,d])=>({
+      id:d.builderId,name:d.title,source:'Built-in',type:'Configuration',route,preset:true,
+      icon:'../metadata/icons/'+d.icon+'.svg',vendor:'OSDStage',arch:items[registry]?.arch||['any'],
+      keywords:[d.preset.question,...d.preset.choices].join(' '),
+      command:'Add-OSDStageRegistryValue',docs:BuilderComponents.documentationUrl(route),
+      description:d.description,packageId:'RegistrySettings'
+    }));
+    items.splice(registry<0?items.length:registry,0,...settings);
     return items;
   }
   function repositoryPlaceholders(){
@@ -466,12 +467,21 @@ const Workspace = (() => {
     const details=[architectureLabel(row.architecture),row.version,status,row.findings.map(f=>f.message).join(' ')];
     return '<li>'+esc(details.filter(Boolean).join(' · '))+'</li>';
   }
+  // Shared articles should open the same choice the visitor just viewed.
+  function guideKey(item){
+    return item.source==='Built-in'?item.id:item.type;
+  }
+  function guideUrl(item){
+    const key=guideKey(item);
+    return guideIndex[key]?.shared?item.docs+'?component='+encodeURIComponent(key):item.docs;
+  }
   function componentHelp(item,i){
     const id='help-component-'+i;
     const title='<strong id="'+id+'-title">'+esc(item.name)+'</strong>';
     const rows=[
       ['Source',item.source],
-      ['Type',item.type==='Configuration'?'Windows configuration':item.type],
+      ['Type',item.preset?'Windows preset':item.type==='Configuration'?'Windows configuration':item.type],
+      ['Value name',item.preset?item.id:''],
       ['Publisher',item.vendor],
       ['Architecture',item.arch.map(architectureLabel).join(', ')],
       ['Package ID',item.packageId||item.id],
@@ -485,7 +495,7 @@ const Workspace = (() => {
     const copy='<button type="button" class="workspace-copy-command" aria-label="Copy PowerShell command">Copy</button>';
     const command=item.command?'<div class="workspace-component-command"><span>PowerShell command'+copy+'</span><code>'+esc(item.command)+'</code><div role="status"></div></div>':'';
     const variants=item.variants?'<div class="workspace-component-variants"><span>Published variants</span><ul>'+item.variants.map(publishedVariant).join('')+'</ul></div>':'';
-    const docs='<a href="'+esc(item.docs)+'" target="_blank" rel="noopener noreferrer">Documentation</a>';
+    const docs='<a href="'+esc(page==='browse'?guideUrl(item):item.docs)+'" target="_blank" rel="noopener noreferrer">Documentation</a>';
     const connect='<button type="button" class="project-action primary" data-connect-catalog aria-haspopup="dialog" aria-controls="workspace-repo-dialog">Connect catalog</button>';
     const heading=item.placeholder
       ? title+'<div class="component-links">'+connect+docs+'</div>'
@@ -503,29 +513,52 @@ const Workspace = (() => {
     const label=available?(chosen?'Edit':'Add'):reason;
     const icon=componentIcon(item)+(chosen&&!browsing?'<span class="workspace-card-check workspace-ok">'+catalogIcon('ok')+'</span>':'');
     const action=browsing?'':'<button type="button" class="workspace-component-action" data-component="'+i+'" data-action="'+(available?(chosen?'edit':'add'):'unavailable')+'" aria-label="'+esc(label+' '+item.name)+'" aria-describedby="component-description-'+i+'"'+(chosen?' aria-description="Selected for deployment"':'')+(available?' aria-haspopup="dialog"':item.placeholder?' disabled':' disabled title="'+esc(reason)+'"')+'></button>';
-    const guide=browsing?'<a class="workspace-guide-link text-link" href="'+esc(item.docs)+'" target="_blank" rel="noopener noreferrer" aria-label="Read guide for '+esc(item.name)+' (opens in a new tab)">Read guide</a>':'';
+    const guide=browsing?'<a class="workspace-guide-link text-link" href="'+esc(guideUrl(item))+'" target="_blank" rel="noopener noreferrer" aria-label="Read guide for '+esc(item.name)+' (opens in a new tab)">Read guide</a>':'';
     return '<article class="workspace-card'+(chosen&&!browsing?' selected':'')+(browsing?' is-browse':available?' is-interactive':' is-unavailable')+'" data-component-key="'+esc(componentKey(item))+'">'+action+'<div class="workspace-card-head"><span class="workspace-card-icon" aria-hidden="true">'+icon+'</span><div class="workspace-card-name"><h3>'+esc(item.name)+'</h3><p id="component-description-'+i+'">'+esc(item.description)+'</p>'+(!browsing&&!available||item.placeholder?'<small class="workspace-card-unavailable">'+hint+'</small>':'')+guide+'</div></div>'+componentHelp(item,i)+'</article>';
   }
-  // Command links filter the existing catalog. Only a user action can add an item.
-  function browseComponent(key){
-    if(!key&&!linkedComponent)return;
-    const builtin=builtInItems().filter(item=>item.id===key||item.packageId===key);
+  // A command may represent a whole package. A guide targets one exact card.
+  // Both paths retain the normal Builder steps and never select an item.
+  function browseComponent(key,exact=false){
+    if(!key&&!linkedComponent&&catalogCategory!=='presets')return;
+    const builtin=builtInItems().filter(item=>item.id===key||(!exact&&!item.preset&&item.packageId===key));
     linkedComponent=(builtin.length||Object.hasOwn(repoTypes,key))?key:'';
+    exactLink=exact&&!!linkedComponent;
     $('workspace-search').value=builtin.length===1?builtin[0].name:linkedComponent;
     catalogSource='all';
     catalogArchitecture='';
-    selectCategory('all',false);
+    selectCategory(!exact&&key==='presets'?'presets':'all',false);
   }
   function clearComponentLink(){
     if(!linkedComponent)return;
     linkedComponent='';
+    exactLink=false;
     if(page==='browse')history.replaceState(null,'',link('browse'));
+  }
+  function catalogIntro(browsing){
+    const target=$('component-target');
+    target.hidden=!linkedComponent||!['start','repository'].includes(page);
+    if(!target.hidden){
+      const name=$('workspace-search').value;
+      target.textContent=Object.hasOwn(repoTypes,linkedComponent)
+        ? 'To configure '+BuilderComponents.definitions[repoTypes[linkedComponent]].title+', connect your repository in step 2. Step 3 will show matching packages.'
+        : 'Step 3 will show '+name+'. Review its settings there before adding it to your deployment.';
+    }
+    if(!browsing)return;
+    const intro=$('workspace-intro');
+    if(linkedComponent){
+      intro.textContent='Select a card to view its details. Open the Builder to configure it in step 3 (Components) with this filter applied.';
+    }else if(catalogCategory==='presets'){
+      intro.textContent='Choose a Windows preset to review its options, registry value and PowerShell example.';
+    }else{
+      const presets=document.createElement('a');
+      presets.href=link('browse/presets');
+      presets.textContent='Windows presets';
+      intro.replaceChildren('Explore apps, settings and updates. Find SSO consent, Fast Startup and more under ',presets,'.');
+    }
   }
   function drawCatalog(){
     const browsing=page==='browse', q=$('workspace-search').value.toLowerCase().trim(),selection=D.selections(project),base=BuilderScopes.baseState(project.base||{});
-    if(browsing)$('workspace-intro').textContent=linkedComponent
-      ? 'Select a card to view its details. Open the Builder to configure it in step 3 (Components) with this filter applied.'
-      : 'Explore the apps, settings and updates you can include in your Windows deployment. Select a component to view its details.';
+    catalogIntro(browsing);
     const title=$('workspace-catalog-title');
     title.textContent=browsing?(catalogCategory==='all'?'All components':$('browse-category').selectedOptions[0].label):'Choose components';
     $('browse-create').hidden=!browsing;
@@ -540,25 +573,40 @@ const Workspace = (() => {
     $('workspace-arch-note').hidden=browsing;
     $('workspace-arch-catalog').hidden=!source;
     $('browse-repo-guide').hidden=!!source||!browsing;
-    const filtered=[...builtInItems(),...repositoryPlaceholders(),...repositoryItems()].filter(item=>{
+    const candidates=[...builtInItems(),...repositoryPlaceholders(),...repositoryItems()];
+    const words=q.split(/\s+/).map(normalizeSearch).filter(Boolean);
+    const query=normalizeSearch(q);
+    const filtered=candidates.filter(item=>{
       const inSource=catalogSource==='all'||catalogSource==='builtin'&&item.source==='Built-in'||catalogSource==='repository'&&item.source==='Repository';
       if(!inSource||(browsing&&catalogArchitecture&&!item.arch.includes(catalogArchitecture)))return false;
       if(linkedComponent){
         if(item.source==='Repository')return item.type===linkedComponent;
-        if(BuilderComponents.definitions[item.route]?.preset)return false;
-        return item.id===linkedComponent||item.packageId===linkedComponent;
+        return item.id===linkedComponent||(!exactLink&&!item.preset&&item.packageId===linkedComponent);
       }
       // A component's editor title is a searchable alias for its public catalog name.
       const editorTitle=item.source==='Built-in'&&item.route?BuilderComponents.definitions[item.route]?.title:'';
       const repositoryCategory=item.source==='Repository'?repoTypes[item.type]:'';
-      return !q||[item.id,item.packageId,item.name,editorTitle,item.vendor,item.type,item.command,item.description,item.keywords,repositoryCategory,...item.arch].join(' ').toLowerCase().includes(q);
+      if(!q)return true;
+      const fields=[item.id,item.packageId,item.name,editorTitle,item.vendor,item.type,item.command,item.description,item.keywords,repositoryCategory,...item.arch];
+      if(browsing)fields.push(guideIndex[guideKey(item)]?.terms,item.syncCommand);
+      const text=fields.join(' ').toLowerCase();
+      // Match short abbreviations as words so SSO does not match associations.
+      if(/^[a-z]{2,3}$/.test(q))return text.split(/[^a-z0-9+]+/).some(token=>token.startsWith(q));
+      if(text.includes(q))return true;
+      if(!browsing&&!item.preset)return false;
+      const terms=normalizeSearch(text);
+      return words.length>0&&words.every(word=>terms.includes(word));
     });
-    const inCategory=(item,key)=>key==='all'||item.type===categoryTypes[key]||(key==='settings'&&['Wallpaper','LockScreen'].includes(item.type));
+    const inCategory=(item,key)=>key==='all'||(item.preset?key==='presets':
+      item.type===categoryTypes[key]||(key==='settings'&&['Wallpaper','LockScreen'].includes(item.type)));
+    // A shared article may mention other components. Prefer exact names.
+    const exact=browsing&&!linkedComponent&&query?filtered.filter(item=>normalizeSearch(item.name)===query):[];
+    const results=exact.length?exact:filtered;
     for(const button of document.querySelectorAll('[data-workspace-category]')){
-      const count=filtered.filter(item=>inCategory(item,button.dataset.workspaceCategory)).length;
+      const count=results.filter(item=>inCategory(item,button.dataset.workspaceCategory)).length;
       button.querySelector('.category-count').textContent=String(count);
     }
-    const matches=filtered.filter(item=>inCategory(item,catalogCategory));
+    const matches=results.filter(item=>inCategory(item,catalogCategory));
     displayed=matches.slice(0,limit);
     const count=$('workspace-catalog-count');
     count.textContent=matches.length+(matches.length===1?' component':' components');
@@ -618,6 +666,13 @@ const Workspace = (() => {
     return issues;
   }
   function selectCategory(key,redraw=true){
+    if(redraw&&linkedComponent){
+      clearComponentLink();
+      $('workspace-search').value='';
+    }
+    if(redraw&&page==='browse'&&(key==='presets'||catalogCategory==='presets')){
+      history.replaceState(null,'',link(key==='presets'?'browse/presets':'browse'));
+    }
     $('browse-category').value=catalogCategory=key;
     limit=pageSize;
     document.querySelectorAll('[data-workspace-category]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.workspaceCategory===key)));

@@ -26,9 +26,11 @@ The [command reference](site/commands.html) uses the pinned module inputs. The b
 
 ## Maintain component guides
 
-[Component guides](site/components/index.html) lists the guides available from the catalog and the Deployment Builder. Each source file in the pinned module's `docs/` directory generates a page under `components/`. For example, `docs/windows-update.md` becomes `components/windows-update.html`. Edit the source document in OSDStage when the article or an example needs to change. Update the reviewed module revision here to pick up that change.
+The [Component catalog](https://preview.osdstage.com/builder/#/browse) is the entry point for apps, settings and their guides. Old links to `components/` open the catalog. Direct links such as `components/windows-update.html` still open the article. The static index is available when JavaScript is disabled.
 
-[The guide directory](build/component_guides.py) supplies short summaries and maps shared documents to the individual catalog cards. [The Markdown renderer](build/component_markdown.py) uses PowerShell 7 to convert the documents and check the syntax of PowerShell examples without executing them. Keep the public command mappings, Builder documentation links and catalog filters aligned when adding components.
+[The guide generator](build/component_guides.py) maps catalog cards to reviewed Markdown documents and adds their command names, headings and summaries to catalog search. Edit the source document in OSDStage and update the reviewed revision here to change an article. [The Markdown renderer](build/component_markdown.py) uses PowerShell 7 to convert documents and check the syntax of PowerShell examples without executing them.
+
+[Windows presets](https://preview.osdstage.com/builder/#/browse/presets) use the existing registry package. [The preset generator](build/preset_guides.py) reads the names, values, descriptions and choices from [the Builder](site/builders/core.js). Each preset needs an icon matching its ID. Shared guides use `?component=Taskbar` to select the relevant choice. Links to `builder/#/start/Taskbar` keep the normal Builder steps and filter step 3 without adding a component.
 
 Run the page tests and `node --test build/test_components_browser.cjs` after building the site. These check the generated examples against the source, follow links in both directions and verify that viewing documentation leaves the current deployment intact.
 
@@ -54,7 +56,7 @@ Open a pull request in [OSDStage](https://github.com/roryvossepoel/OSDStage/pull
 
 ## Build a local copy
 
-With PowerShell 7 on the path and a full checkout of OSDStage next to this repository, run the following in Bash from the preview root. Use the same OSDStage revision as the workflow.
+With Node.js and PowerShell 7 on the path and a full checkout of OSDStage next to this repository, run the following in Bash from the preview root. Use the same OSDStage revision as the workflow.
 
 ```bash
 module_ref=$(awk '/^          ref: / {print $2}' .github/workflows/preview.yml)

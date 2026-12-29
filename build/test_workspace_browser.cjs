@@ -51,11 +51,11 @@ const server=http.createServer(async(req,res)=>{
     const checkSiteLinks=async p=>{
       assert.deepEqual(await p.locator('.site-nav > a .nav-label, .site-nav .documentation-toggle .nav-label').allTextContents(),['Get started','Builder','Documentation'],p.url());
       assert.equal(await p.locator('.site-nav > a[href$="#/browse"]').count(),0,p.url());
-      const catalogLink=p.locator('.site-footer').getByRole('link',{name:'Catalog',exact:true});
+      const catalogLink=p.locator('.site-footer').getByRole('link',{name:'Component catalog',exact:true});
       assert(await catalogLink.isVisible(),p.url()+' has a Catalog footer link');
       assert.equal(await referenceCatalog(p).evaluate(a=>a.href),await catalogLink.evaluate(a=>a.href),p.url());
       const guides=p.locator('#documentation-menu [aria-label="Reference"] a[href$="/components/"]');
-      assert.equal(await guides.getAttribute('href'),new URL('components/',homeUrl).href,p.url());
+      assert.equal(await guides.count(),0,'The component catalog is the only menu entry for component guides on '+p.url());
       const builders=p.locator('.footer-builders a');
       assert.deepEqual(await builders.evaluateAll(links=>links.map(a=>a.pathname)),
         ['/builder/','/catalog-builder/','/package-builder/'],p.url()+' links to all three builders');
@@ -83,8 +83,8 @@ const server=http.createServer(async(req,res)=>{
     await docsToggle.click();
     assert.equal(await docsToggle.getAttribute('aria-expanded'),'true');
     assert.deepEqual(await docsMenu.locator('.documentation-menu-group h2').allTextContents(),['Guides','Reference','Support & Updates']);
-    assert.equal(await docsMenu.locator('.documentation-menu-item').count(),10);
-    assert.deepEqual(await docsMenu.locator('[aria-label="Reference"] strong').allTextContents(),['Catalog','Component guides','Command reference','Delivery Report']);
+    assert.equal(await docsMenu.locator('.documentation-menu-item').count(),9);
+    assert.deepEqual(await docsMenu.locator('[aria-label="Reference"] strong').allTextContents(),['Component catalog','Command reference','Delivery Report']);
     assert.equal(await docsMenu.getByRole('link',{name:/Command reference/}).getAttribute('href'),new URL('commands.html',homeUrl).href);
     assert.equal(await docsMenu.locator('a[href^="https://github.com/"], .link-indicator').count(),0,'All documentation menu destinations are local');
     assert.equal(await docsMenu.locator('.documentation-menu-feature h2').textContent(),'Documentation');
@@ -174,10 +174,11 @@ const server=http.createServer(async(req,res)=>{
           groups.map(group=>[...group.querySelectorAll('strong')].map(title=>title.getBoundingClientRect().top)));
         const referenceRows=rowTops[1];
         assert(rowTops.every(column=>column.every((top,i)=>Math.abs(top-referenceRows[i])<1)),'Documentation links in each row line up: '+JSON.stringify(rowTops));
-        assert(referenceRows[3]-referenceRows[2]>=64,'Delivery Report has its own row under Command reference');
+        assert.deepEqual(rowTops.map(column=>column.length),[3,3,3],'All columns have three links');
+        assert(referenceRows[2]-referenceRows[1]>=64,'Delivery Report has its own row under Command reference');
       }
       const iconSizes=await docsMenu.locator('.documentation-menu-icon svg').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().width));
-      assert.equal(iconSizes.length,10);
+      assert.equal(iconSizes.length,9);
       assert(iconSizes.every(size=>size>=22),'Documentation glyphs are consistently legible');
       assert.equal(await docsToggle.locator('.documentation-chevron').count(),1);
       assert.equal(await docsMenu.locator('.documentation-menu-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),viewport.width<=850?1:viewport.width<1100?3:4);
@@ -537,7 +538,7 @@ const server=http.createServer(async(req,res)=>{
     await entry.setViewportSize({width:1366,height:900});
     await heroCatalog.click();
     await entry.locator('#workspace-items .workspace-card').first().waitFor();
-    assert.equal(await entry.locator('#workspace-page-title').textContent(),'Content Catalog');
+    assert.equal(await entry.locator('#workspace-page-title').textContent(),'Component catalog');
     assert.equal(await entry.locator('#browse-create').textContent(),'Open Builder');
     const browseButton=entry.locator('#browse-create');
     const browseBounds=await browseButton.boundingBox();
@@ -590,7 +591,7 @@ const server=http.createServer(async(req,res)=>{
     const listBox=await entry.locator('.catalog-results').boundingBox();
     const sidebarBox=await catalogSidebar.boundingBox();
     assert(sidebarBox.x+sidebarBox.width<listBox.x,'Categories sit beside the catalog on desktop');
-    assert.equal(await entry.locator('[data-workspace-category="all"] .category-count').textContent(),'34');
+    assert.equal(await entry.locator('[data-workspace-category="all"] .category-count').textContent(),'39');
     assert.equal(await entry.locator('.workspace-card.is-browse').first().evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 255, 255)');
     const filterBox=await entry.locator('#workspace-search').boundingBox();
     const categoryBox=await entry.locator('[data-workspace-category="all"]').boundingBox();
@@ -1784,7 +1785,7 @@ const server=http.createServer(async(req,res)=>{
     const sourceFilter=page.locator('#workspace-source-filter');
     const chooseCategory=key=>page.locator('[data-workspace-category="'+key+'"]').click();
     assert.equal(await sourceFilter.isVisible(),false);
-    assert.deepEqual(await page.locator('[data-workspace-category] > span:first-of-type').allTextContents(),['All','Apps','Windows settings','Drivers','Fonts','Certificates','Scripts']);
+    assert.deepEqual(await page.locator('[data-workspace-category] > span:first-of-type').allTextContents(),['All','Apps','Windows settings','Windows presets','Drivers','Fonts','Certificates','Scripts']);
     for(const type of ['drivers','fonts','certificates','scripts']){
       await chooseCategory(type);
       assert.equal(await cards.count(),1);
@@ -1815,7 +1816,7 @@ const server=http.createServer(async(req,res)=>{
       const b=el.getBoundingClientRect(),s=getComputedStyle(el),action=el.querySelector('[data-component]').getBoundingClientRect(),info=el.querySelector('.field-help-toggle').getBoundingClientRect();
       return {x:b.x,y:b.y,width:b.width,height:b.height,background:s.backgroundColor,border:s.borderColor,actionX:action.x-b.x,actionY:action.y-b.y,actionWidth:action.width,actionHeight:action.height,infoRight:b.right-info.right,infoTop:info.top-b.top,infoWidth:info.width};
     }));
-    assert.deepEqual(await page.locator('[data-workspace-category] .category-count').allTextContents(),['39','14','21','1','1','1','1']);
+    assert.deepEqual(await page.locator('[data-workspace-category] .category-count').allTextContents(),['39','14','16','5','1','1','1','1']);
     // Measure the usable area next to the cart. Keep the two columns of tiles.
     for(const width of [1536,1280,1366]){
       await page.setViewportSize({width,height:900});
@@ -2378,7 +2379,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await registryRow.count(),0);
     // Each setting is discoverable by its registry value name. No is an
     // explicit write, while removing the selection drops the write entirely.
-    await chooseCategory('settings');
+    await chooseCategory('presets');
     for (const [id,name,value] of [
       ['fast-startup','HiberbootEnabled','0'],['windows-sso','AutoAcceptSsoPermission','1'],
       ['first-sign-in','EnableFirstLogonAnimation','0'],['verbose-status','VerboseStatus','1'],
@@ -2388,6 +2389,7 @@ const server=http.createServer(async(req,res)=>{
       const tile=items.locator('article[data-component-key="Built-in:'+name+'"]');
       await tile.locator('[data-action="add"]').click();
       await registryEditor.waitFor();
+      assert.equal(await registryEditor.getByRole('link',{name:'Documentation',exact:true}).getAttribute('href'),'../components/'+id+'.html');
       const radios=registryEditor.locator('input[name="preset-value"]');
       assert.equal(await radios.count(),2);
       assert.equal(await registryEditor.locator('input[name="preset-value"]:checked').count(),0);

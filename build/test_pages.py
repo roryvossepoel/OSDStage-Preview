@@ -10,6 +10,7 @@ import unittest
 from urllib.parse import urlsplit, unquote
 from build_pages import ROOT, OUT, build, preview_title
 from component_guides import GUIDES
+from preset_guides import read_presets
 
 class Document(HTMLParser):
     def __init__(self, text):
@@ -50,7 +51,12 @@ class Document(HTMLParser):
 COMPONENTS = {f'components/{g.slug}.html': g for g in GUIDES}
 
 
+PRESETS = {f'components/{p["id"]}.html': p for p in read_presets(ROOT)}
+
+
 def expected_title(route):
+    if route in PRESETS:
+        return PRESETS[route]['title'] + ' · OSDStage'
     if route in COMPONENTS:
         return COMPONENTS[route].title + ' · OSDStage'
     source = (ROOT / 'site' / route).read_text(encoding='utf-8')
@@ -115,7 +121,7 @@ class PagesTests(unittest.TestCase):
                 self.assertCountEqual(cards, expected)
 
     def test_navigation_and_local_links_under_project_subpath(self):
-        self.assertEqual(len(self.docs), 19 + 1 + len(COMPONENTS))
+        self.assertEqual(len(self.docs), 19 + 1 + len(COMPONENTS) + len(PRESETS))
         for p,d in self.docs.items():
             with self.subTest(page=p.name):
                 self.assertEqual(d.lang,'en');self.assertEqual(d.h1,1);self.assertEqual(d.main,1)
@@ -132,8 +138,8 @@ class PagesTests(unittest.TestCase):
                     self.assertTrue(target.is_relative_to(OUT),link)
                     self.assertTrue(target.is_file(),f'{p.name}: {link}')
                     if target.parent.name == 'builder' and u.fragment.startswith('/') or target==p and p.parent.name == 'builders' and u.fragment.startswith('/'):
-                        if target.parent.name == 'builder' and u.fragment.startswith('/browse/'):
-                            self.assertRegex(u.fragment, r'^/browse/[A-Za-z0-9]+$')
+                        if target.parent.name == 'builder' and u.fragment.startswith(('/browse/', '/start/')):
+                            self.assertRegex(u.fragment, r'^/(browse|start)/[A-Za-z0-9]+$')
                             continue
                         self.assertIn(u.fragment, {'/start','/home','/windows','/repository','/review','/landing','/browse'})
                     elif u.fragment and target in self.docs:
@@ -259,15 +265,20 @@ class PagesTests(unittest.TestCase):
         self.assertEqual(len(cards), 34)
         self.assertEqual(len(set(cards)), len(cards))
         for page in ['commands.html', 'guides.html']:
-            self.assertIn('components/', self.docs[OUT / page].links)
+            self.assertIn('builder/#/browse', self.docs[OUT / page].links)
+            self.assertNotIn('components/', self.docs[OUT / page].links)
         for route, guide in COMPONENTS.items():
             with self.subTest(page=route):
                 self.assertIn(guide.slug + '.html', index.links)
                 page = OUT / route
                 html = page.read_text(encoding='utf-8')
                 links = self.docs[page].links
-                for card in guide.cards:
-                    self.assertIn('../builder/#/browse/' + card, links)
+                self.assertIn('../builder/#/start/' + guide.cards[0], links)
+                self.assertIn('../builder/#/browse', links)
+                self.assertIn('Open in Builder', html)
+                self.assertIn('Back to catalog', html)
+                if len(guide.cards) > 1:
+                    self.assertEqual(re.findall(r'<option value="([A-Za-z0-9]+)">', html), list(guide.cards))
                 self.assertTrue(any(link.startswith('../commands.html#') for link in links))
                 self.assertIn('class="component-toc"', html)
                 self.assertIn('class="component-commands"', html)
@@ -276,6 +287,20 @@ class PagesTests(unittest.TestCase):
                 original = [(lang, code) for _, lang, code in re.findall(r'^(```|~~~)(\w+)\n(.*?)\n\1$', source, re.M | re.S)]
                 actual = re.findall(r'<pre><code data-language="(\w+)">(.*?)</code></pre>', html, re.S)
                 self.assertEqual([(lang, unescape(code)) for lang, code in actual], original)
+
+    def test_windows_preset_guides_follow_builder_choices(self):
+        self.assertEqual(len(PRESETS), 5)
+        for route, preset in PRESETS.items():
+            with self.subTest(preset=route):
+                page = OUT / route
+                html = unescape(page.read_text(encoding='utf-8'))
+                row = preset['row']
+                self.assertIn('../builder/#/start/' + row['name'], self.docs[page].links)
+                self.assertIn('../builder/#/browse/presets', self.docs[page].links)
+                self.assertIn('../commands.html#Add-OSDStageRegistryValue', self.docs[page].links)
+                for term in (preset['question'], *preset['choices'], row['path'], row['name'],
+                             '-Value ' + row['value'] + ' -Registry64'):
+                    self.assertIn(term, html)
 
     def test_reference_covers_all_exports_and_every_reviewed_example(self):
         source = (ROOT/'OSDStage.psd1').read_text(encoding='utf-8-sig')

@@ -375,7 +375,8 @@ test('every configuration editor links to its existing command documentation',()
  const root='../components/';
  for(const [type,definition] of Object.entries(B.definitions)){
   assert.match(definition.documentation,/^[a-z0-9-]+\.md$/);
-  assert.equal(B.documentationUrl(type),root+definition.documentation.replace(/\.md$/,'.html'));
+  const slug=definition.preset?.id||definition.documentation.replace(/\.md$/,'');
+  assert.equal(B.documentationUrl(type),root+slug+'.html');
   const source=fs.readFileSync(path.join(__dirname,'../docs',definition.documentation),'utf8');
   const commands=B.commands(type,componentExamples[type]).filter(c=>c.name.startsWith('Add-OSDStage'));
   assert.ok(commands.some(c=>source.includes(c.name)),type+' must link to the corresponding command guide');

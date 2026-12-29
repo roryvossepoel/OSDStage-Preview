@@ -519,8 +519,8 @@ html .site-header .site-nav .documentation-menu-feature:focus-visible{
 /* Keep corresponding links aligned even when a description wraps. */
 @supports (grid-template-rows:subgrid){
   @media(min-width:851px){
-    /* One heading and up to four links in the Reference column. */
-    .documentation-menu-grid{--menu-rows:5}
+    /* One heading and three links per column. */
+    .documentation-menu-grid{--menu-rows:4}
     .documentation-menu-group{display:grid;grid-row:span var(--menu-rows);grid-template-rows:subgrid;row-gap:0}
   }
   @media(min-width:1100px){
