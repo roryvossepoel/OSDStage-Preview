@@ -54,6 +54,8 @@ const server=http.createServer(async(req,res)=>{
       const catalogLink=p.locator('.site-footer').getByRole('link',{name:'Catalog',exact:true});
       assert(await catalogLink.isVisible(),p.url()+' has a Catalog footer link');
       assert.equal(await referenceCatalog(p).evaluate(a=>a.href),await catalogLink.evaluate(a=>a.href),p.url());
+      const guides=p.locator('#documentation-menu [aria-label="Reference"] a[href$="/components/"]');
+      assert.equal(await guides.getAttribute('href'),new URL('components/',homeUrl).href,p.url());
       const builders=p.locator('.footer-builders a');
       assert.deepEqual(await builders.evaluateAll(links=>links.map(a=>a.pathname)),
         ['/builder/','/catalog-builder/','/package-builder/'],p.url()+' links to all three builders');
@@ -81,8 +83,8 @@ const server=http.createServer(async(req,res)=>{
     await docsToggle.click();
     assert.equal(await docsToggle.getAttribute('aria-expanded'),'true');
     assert.deepEqual(await docsMenu.locator('.documentation-menu-group h2').allTextContents(),['Guides','Reference','Support & Updates']);
-    assert.equal(await docsMenu.locator('.documentation-menu-item').count(),9);
-    assert.deepEqual(await docsMenu.locator('[aria-label="Reference"] strong').allTextContents(),['Command reference','Catalog','Delivery Report']);
+    assert.equal(await docsMenu.locator('.documentation-menu-item').count(),10);
+    assert.deepEqual(await docsMenu.locator('[aria-label="Reference"] strong').allTextContents(),['Catalog','Component guides','Command reference','Delivery Report']);
     assert.equal(await docsMenu.getByRole('link',{name:/Command reference/}).getAttribute('href'),new URL('commands.html',homeUrl).href);
     assert.equal(await docsMenu.locator('a[href^="https://github.com/"], .link-indicator').count(),0,'All documentation menu destinations are local');
     assert.equal(await docsMenu.locator('.documentation-menu-feature h2').textContent(),'Documentation');
@@ -170,10 +172,12 @@ const server=http.createServer(async(req,res)=>{
       if(viewport.width>850){
         const rowTops=await docsMenu.locator('.documentation-menu-group').evaluateAll(groups=>
           groups.map(group=>[...group.querySelectorAll('strong')].map(title=>title.getBoundingClientRect().top)));
-        assert(rowTops.every(row=>row.every((top,i)=>Math.abs(top-rowTops[0][i])<1)),'Documentation links in each row line up: '+JSON.stringify(rowTops));
+        const referenceRows=rowTops[1];
+        assert(rowTops.every(column=>column.every((top,i)=>Math.abs(top-referenceRows[i])<1)),'Documentation links in each row line up: '+JSON.stringify(rowTops));
+        assert(referenceRows[3]-referenceRows[2]>=64,'Delivery Report has its own row under Command reference');
       }
       const iconSizes=await docsMenu.locator('.documentation-menu-icon svg').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().width));
-      assert.equal(iconSizes.length,9);
+      assert.equal(iconSizes.length,10);
       assert(iconSizes.every(size=>size>=22),'Documentation glyphs are consistently legible');
       assert.equal(await docsToggle.locator('.documentation-chevron').count(),1);
       assert.equal(await docsMenu.locator('.documentation-menu-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),viewport.width<=850?1:viewport.width<1100?3:4);

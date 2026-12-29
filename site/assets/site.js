@@ -50,6 +50,7 @@ if (documentationLink) {
     workflow: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/><path d="M10 6.5h4.5a3 3 0 0 1 3 3v2.75m-2.75-2.75 2.75 2.75 2.75-2.75"/>',
     repository: '<path d="M3 19V6a2 2 0 0 1 2-2h3.4a2 2 0 0 1 1.4.6L12 7h7a2 2 0 0 1 2 2v3M3 19a2 2 0 0 0 2 2h13.5a2 2 0 0 0 1.9-1.4L22 14a1.5 1.5 0 0 0-1.4-2H8a2 2 0 0 0-1.9 1.4L3 19Z"/>',
     cache: '<rect x="3" y="13" width="18" height="8" rx="2"/><path d="m3.3 14.1 3.2-9.2A2 2 0 0 1 8.4 3.5h7.2a2 2 0 0 1 1.9 1.4l3.2 9.2M7 17h.01M10.5 17h.01M14 17h3"/>',
+    components: '<path d="M5 18a2.5 2.5 0 0 1 2.5-2.5H20V3H7.5A2.5 2.5 0 0 0 5 5.5V18Zm0 0a2.5 2.5 0 0 0 2.5 2.5H20M18 16v4M10 3v7l3-2 3 2V3"/>',
     terminal: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3.5 3.5L7 16m6.5 0H17"/>',
     catalog: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
     report: '<path d="M14 2.5H6a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-11Zm0 0v5a1 1 0 0 0 1 1h5M8 17v-3m4 3v-6m4 6v-4"/>',
@@ -66,8 +67,9 @@ if (documentationLink) {
       ['Caching & offline', 'Prepare and reuse content.', 'guides.html#cache', 'cache']
     ]],
     ['Reference', [
-      ['Command reference', 'Cmdlets and parameters.', 'commands.html', 'terminal'],
       ['Catalog', 'Browse apps and settings.', new URL(workspaceLink+'#/browse',document.baseURI).href, 'catalog'],
+      ['Component guides', 'Setup steps and examples.', 'components/', 'components'],
+      ['Command reference', 'Cmdlets and parameters.', 'commands.html', 'terminal'],
       ['Delivery Report', 'Explore deployment results.', 'report.html', 'report']
     ]],
     ['Support & Updates', [
