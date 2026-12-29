@@ -106,6 +106,33 @@ test('Deep links, copying and plan-only recovery work on mobile in dark mode', a
   assert.match(commands[0].trim(), /^& "\$env:windir\\Temp\\OSDStage\\Retry-OSDStage\.ps1" -PlanOnly$/i);
 });
 
+test('PowerShell chevrons point right when collapsed and down when expanded across the docs', async t => {
+  const page = await openSite(t);
+  for (const [url, selector] of [
+    [base + 'get-started.html', '.quickstart-details'],
+    [workflow + '#validation', '.flow-example'],
+    [guide + '#windows-target', '.check-command']
+  ]) {
+    await page.goto(url);
+    const example = page.locator(selector + ':visible').first();
+    const summary = example.locator('summary');
+    const direction = () => summary.evaluate(node => {
+      // The unrotated bottom and right borders form the bottom-right corner.
+      const style = getComputedStyle(node, '::after');
+      const matrix = new DOMMatrixReadOnly(style.transform);
+      return Math.round(Math.atan2(matrix.b, matrix.a) * 180 / Math.PI) + 45;
+    });
+    await summary.waitFor();
+    assert.equal(await direction(), 0, url);
+    await summary.press('Enter');
+    assert(await example.locator('pre').isVisible());
+    assert.equal(await direction(), 90, url);
+    await summary.click();
+    assert(await example.locator('pre').isHidden());
+    assert.equal(await direction(), 0, url);
+  }
+});
+
 test('Without JavaScript the full symptom list and PowerShell checks remain accessible', async t => {
   const page = await openSite(t, {javaScriptEnabled:false});
   await page.goto(guide);
