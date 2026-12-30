@@ -94,9 +94,14 @@ def catalog_links(guide, back):
       </nav>"""
 
 
-def article(guide, category, commands, body, headings, preset=False):
+def article(guide, category, commands, body, headings, preset=None):
     back = '../builder/#/browse' + ('/presets' if preset else '')
-    source = "registry-staging" if preset else guide.slug
+    source = 'registry-staging' if preset else guide.slug
+    source_url = f'https://github.com/roryvossepoel/OSDStage/blob/main/docs/{source}.md'
+    source_label = 'Source on GitHub'
+    if preset and preset.get('policyUrl'):
+        source_url = preset['policyUrl']
+        source_label = 'Microsoft policy reference'
     links = ''.join(f'<a href="../commands.html#{name}"><code>{name.replace("OSDStage", "OSDStage<wbr>")}</code></a>'
                     for name in commands)
     toc = ''.join(f'<a href="#{escape(key)}">{escape(label)}</a>' for key, label in headings)
@@ -117,7 +122,7 @@ def article(guide, category, commands, body, headings, preset=False):
         </nav>
         <nav class="documentation-links" aria-label="Related resources">
           <a class="text-link" href="../troubleshooting.html">Troubleshooting</a>
-          <a class="text-link" href="https://github.com/roryvossepoel/OSDStage/blob/main/docs/{source}.md">Source on GitHub</a>
+          <a class="text-link" href="{escape(source_url)}">{source_label}</a>
         </nav>
       </aside>
       <article class="component-article" id="overview">
@@ -156,14 +161,15 @@ def build_guides(root, out):
         for guide in guides:
             preset = presets.get(guide.slug)
             commands = ['Add-OSDStageRegistryValue'] if preset else reference[guide]
-            if not commands or not (root / 'metadata/icons' / (guide.icon + '.svg')).is_file():
+            icon = 'metadata/icons/' + guide.icon + '.svg'
+            if not commands or not ((root / icon).is_file() or (out / icon).is_file()):
                 raise ValueError(f'Missing command or icon for {guide.slug}')
             body, headings = preset_content(preset) if preset else docs[guide.slug + '.md']
             page = (header.replace('component-index', 'component-page')
                     .replace('Component guides · OSDStage', escape(guide.title) + ' · OSDStage'))
             page = re.sub(r'<meta name="description" content="[^"]+">',
                           f'<meta name="description" content="{escape(guide.summary)}">', page, count=1)
-            page += article(guide, group, commands, body, headings, bool(preset)) + footer
+            page += article(guide, group, commands, body, headings, preset) + footer
             (folder / (guide.slug + '.html')).write_text(page, encoding='utf-8')
             fallback.append(f'<li><a href="{guide.slug}.html">{escape(guide.title)}</a></li>')
             # Keep task and cmdlet searches available in the catalog itself.

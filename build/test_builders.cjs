@@ -141,6 +141,8 @@ test('Windows setting tiles require an explicit choice and export one named DWOR
  for(const [id,path,name,topic] of [
   ['fast-startup','HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power','HiberbootEnabled',/Fast Startup/i],
   ['windows-sso','HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AAD','AutoAcceptSsoPermission',/SSO/i],
+  ['oobe-updates','HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\OOBE','AllowOOBEUpdates',/OOBE/i],
+  ['start-recommendations','HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer','HideRecommendedSection',/recommend/i],
   ['first-sign-in',systemPolicy,'EnableFirstLogonAnimation',/first sign-in/i],
   ['verbose-status',systemPolicy,'VerboseStatus',/status/i],
   ['long-paths','HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem','LongPathsEnabled',/long paths/i]
@@ -172,6 +174,16 @@ test('Windows setting tiles require an explicit choice and export one named DWOR
    assert.equal(B.generate(id,restored),snippet);
   }
   assert.equal(comments.size,2,id+' needs a distinct comment for each choice');
+ }
+});
+test('Windows setup and Start policy labels reflect the direction of their DWORDs',()=>{
+ for(const [id,off,on] of [['oobe-updates',/\bblock\b/i,/\ballow\b/i],['start-recommendations',/\bshow\b/i,/\bhide\b/i]]){
+  const {question,choices,comments}=B.definitions[id].preset;
+  assert.match(question,on);
+  for(const labels of [choices,comments]){
+   assert.match(labels[0],off);
+   assert.match(labels[1],on);
+  }
  }
 });
 test('registry aliases match presets but conflicting or edited rows cannot claim their comments',()=>{
@@ -410,7 +422,15 @@ test('every catalog configuration item has a builder with the exact catalog icon
    assert.ok(hub.includes('../metadata/icons/'+editor.icon+'.svg'),key);
   }
  }
- for(const d of Object.values(B.definitions))assert.ok(fs.existsSync(path.join(__dirname,'../metadata/icons',d.icon+'.svg')));
+ for(const [type,d] of Object.entries(B.definitions)){
+  const siteIcon=['oobe-updates','start-recommendations'].includes(type);
+  const icons=siteIcon?'../site/metadata/icons':'../metadata/icons';
+  assert.ok(fs.existsSync(path.join(__dirname,icons,d.icon+'.svg')),type);
+  if(d.preset){
+   assert.ok(hub.includes('component.html?type='+type),type);
+   assert.ok(hub.includes('../metadata/icons/'+d.icon+'.svg'),type);
+  }
+ }
  assert.equal(Object.keys(componentExamples).length,Object.keys(B.definitions).length);
 });
 test('all current and legacy builders emit only supported cmdlets and parameters',()=>{

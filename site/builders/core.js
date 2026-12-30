@@ -125,6 +125,28 @@ const BuilderCore = (() => {
    question:'Enable Win32 long paths?',choices:['Keep the standard path limit','Allow long paths in supported apps'],
    comments:['Win32 long paths - Keep the standard path limit for apps.','Win32 long paths - Allow longer paths in supported apps.'],
    row:{path:'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem',name:'LongPathsEnabled',value:'1'}
+  },
+  {
+   id:'oobe-updates',title:'OOBE updates',
+   description:'Control approved critical updates during Windows setup (OOBE).',
+   question:'Allow critical updates during OOBE?',
+   choices:['Block approved critical updates during OOBE','Allow approved critical updates during OOBE'],
+   comments:['OOBE updates - Block approved critical updates during OOBE.','OOBE updates - Allow approved critical updates during OOBE.'],
+   note:'This policy is separate from the OSDStage Windows Update step. Update pauses still apply. The zero-day patch page is unaffected.',
+   support:'Windows 11 Pro, Enterprise, Education and IoT Enterprise. Requires 24H2 or later, or 22H2 or 23H2 with KB5040527 or a later cumulative update.',
+   policyUrl:'https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-system#allowoobeupdates',
+   row:{path:'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\OOBE',name:'AllowOOBEUpdates',value:'1'}
+  },
+  {
+   id:'start-recommendations',title:'Start menu recommendations',
+   description:'Control the Recommended section for apps and files in Start.',
+   question:'Hide the Recommended section in Start?',
+   choices:['Show the Recommended section','Hide the Recommended section'],
+   comments:['Start menu recommendations - Show the Recommended section.','Start menu recommendations - Hide the Recommended section.'],
+   note:'This device policy applies to all users. It leaves the pinned apps and their order unchanged.',
+   support:'Windows 11 Pro, Enterprise, Education and IoT Enterprise, version 22H2 or later.',
+   policyUrl:'https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-start#hiderecommendedsection',
+   row:{path:'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer',name:'HideRecommendedSection',value:'1'}
   }
  ].map(p=>Object.freeze({...p,choices:Object.freeze(p.choices),comments:Object.freeze(p.comments),
   row:Object.freeze({type:'DWord',view:'Registry64',...p.row})})));

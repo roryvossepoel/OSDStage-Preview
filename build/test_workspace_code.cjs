@@ -136,7 +136,8 @@ test('Windows settings appear as independent, editable selections with explicit 
    const item=items.find(i=>i.type===p.id);
    assert.equal(item.name,p.title);
    assert.equal(item.editable,true);
-   const labels=p.id==='windows-sso'?['Auto-accept off','Auto-accept on']:['Disabled','Enabled'];
+   const labels=({'windows-sso':['Auto-accept off','Auto-accept on'],
+     'start-recommendations':['Shown','Hidden'],'oobe-updates':['Blocked','Allowed']})[p.id]||['Disabled','Enabled'];
    assert.equal(item.detail,labels[value]);
   }
   evaluate("Deployment.removeComponent(settingCart.parts,{type:'first-sign-in'})");

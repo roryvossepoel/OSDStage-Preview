@@ -129,9 +129,10 @@ def build():
             if not (ROOT / 'metadata/icons' / filename).is_file():
                 raise ValueError('Built-in icon is missing: ' + filename)
             entry['IconUrl'] = 'icons/' + filename
-    (OUT / 'metadata').mkdir()
+    # Website presets can add icons without changing the pinned module.
+    (OUT / 'metadata').mkdir(exist_ok=True)
     (OUT / 'metadata/builtins.json').write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf-8')
-    shutil.copytree(ROOT / 'metadata/icons', OUT / 'metadata/icons')
+    shutil.copytree(ROOT / 'metadata/icons', OUT / 'metadata/icons', dirs_exist_ok=True)
     (OUT / '.nojekyll').touch()
     print('Built static Pages site: ' + str(OUT))
 

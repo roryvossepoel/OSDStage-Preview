@@ -10,6 +10,8 @@ const browse = base + 'builder/#/browse';
 const commands = base + 'commands.html';
 const cards = '#workspace-items .workspace-card';
 const presets = new Map(registryPresets.map(preset => [preset.row.name, preset.id]));
+const cardCount = 34 + presets.size;
+const guideCount = 27 + presets.size;
 const presetKeys = [...presets.keys()].map(id => 'Built-in:' + id).sort();
 const repositoryKeys = new Map([
   ['certificates','Certificate'], ['fonts','Font'], ['drivers','Driver'],
@@ -58,9 +60,9 @@ test('Every read-only card links to its guide, related commands and exact Builde
     guide:card.querySelector('a.workspace-guide-link[target="_blank"]')?.getAttribute('href'),
     help:card.querySelector('.field-help-popover a[target="_blank"]')?.getAttribute('href')
   })));
-  assert.equal(presets.size, 5);
-  assert.equal(links.length, 39);
-  assert.equal(new Set(links.map(link => link.key)).size, 39);
+  assert.equal(presets.size, 7);
+  assert.equal(links.length, cardCount);
+  assert.equal(new Set(links.map(link => link.key)).size, cardCount);
   assert.equal(await catalog.locator('#workspace-items [data-component]').count(), 0);
   const groups = new Map();
   for (const {key,guide,help} of links) {
@@ -70,7 +72,7 @@ test('Every read-only card links to its guide, related commands and exact Builde
     if (!groups.has(url.pathname)) groups.set(url.pathname, []);
     groups.get(url.pathname).push({key, id:routeKey(key), url});
   }
-  assert.equal(groups.size, 32);
+  assert.equal(groups.size, guideCount);
   for (const [id,slug] of presets) {
     const entries = groups.get(base.pathname + 'components/' + slug + '.html');
     assert.deepEqual(entries?.map(entry => entry.key), ['Built-in:' + id], slug);
@@ -168,11 +170,13 @@ test('Catalog searches names, commands and tasks, including shared guides and pr
   await page.waitForURL(browse);
   const search = page.locator('#workspace-search');
   await page.locator(cards).first().waitFor();
-  assert.equal(await page.locator(cards).count(), 39);
+  assert.equal(await page.locator(cards).count(), cardCount);
   for (const [term, target] of [
     ['WiFi', 'WiFiProfiles'], ['NET Desktop Runtime', 'DotNetDesktopRuntime'],
     ['Sync-OSDStageMicrosoft365Apps', 'Microsoft365Apps'], ['Start taskbar', 'Taskbar'],
-    ['update drivers', 'WindowsUpdate'], ['SSO', 'AutoAcceptSsoPermission'], ['faststartup', 'HiberbootEnabled']
+    ['update drivers', 'WindowsUpdate'], ['SSO', 'AutoAcceptSsoPermission'], ['faststartup', 'HiberbootEnabled'],
+    ['OOBE updates', 'AllowOOBEUpdates'], ['HideRecommendedSection', 'HideRecommendedSection'],
+    ['Start menu recommendations', 'HideRecommendedSection'], ['AllowOOBEUpdates', 'AllowOOBEUpdates']
   ]) {
     await search.fill(term);
     const matches = await cardKeys(page);
@@ -183,7 +187,7 @@ test('Catalog searches names, commands and tasks, including shared guides and pr
   assert.equal(await page.locator(cards).count(), 0);
   await page.locator('#workspace-clear-filters').click();
   assert.equal(await search.inputValue(), '');
-  assert.equal(await page.locator(cards).count(), 39);
+  assert.equal(await page.locator(cards).count(), cardCount);
   await page.locator('[data-workspace-category="presets"]').click();
   assert.deepEqual((await cardKeys(page)).sort(), presetKeys);
   await page.locator('[data-workspace-category="all"]').click();
@@ -221,7 +225,7 @@ test('Mobile catalog replaces the old directory and restores the presets categor
   assert.equal(await tab.locator('#browse-category').inputValue(), 'presets');
   assert.deepEqual((await cardKeys(tab)).sort(), presetKeys);
   await tab.locator('#browse-category').selectOption('all');
-  assert.equal(await tab.locator(cards).count(), 39);
+  assert.equal(await tab.locator(cards).count(), cardCount);
 });
 
 test('Mobile contents, section links and copy controls work in dark mode', async t => {
@@ -261,7 +265,7 @@ test('Every guide fits a narrow screen and has locally available icons and diagr
   await page.locator(cards).first().waitFor();
   const links = await page.locator(cards + ' .workspace-guide-link').evaluateAll(all =>
     [...new Set(all.map(a => a.origin + a.pathname))]);
-  assert.equal(links.length, 32);
+  assert.equal(links.length, guideCount);
   for (const url of [page.url(), ...links]) {
     await page.goto(url);
     await page.evaluate(() => document.fonts.ready);
@@ -279,8 +283,8 @@ test('Static component documentation remains readable without JavaScript', async
   await page.goto(base + 'components/');
   assert.equal(page.url(), base + 'components/');
   const links = await page.locator('main noscript li a:visible').evaluateAll(all => all.map(a => a.href));
-  assert.equal(links.length, 32);
-  assert.equal(new Set(links).size, 32);
+  assert.equal(links.length, guideCount);
+  assert.equal(new Set(links).size, guideCount);
   for (const slug of presets.values()) assert(links.includes(base + 'components/' + slug + '.html'), slug);
   await page.locator('a[href="desktop-settings.html"]').click();
   assert.equal(await page.locator('.guide-catalog a').count(), 2);

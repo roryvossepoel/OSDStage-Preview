@@ -15,6 +15,8 @@ def preset_content(preset):
         raise ValueError(f'Unsupported Windows preset in {preset["id"]}')
     headings = [('builder-settings', 'Builder options'), ('powershell-example', 'PowerShell example')]
     note = f'<p>{escape(preset["note"])}</p>' if preset.get('note') else ''
+    if preset.get('support'):
+        note += f'<p><strong>Supported versions</strong> · {escape(preset["support"])}</p>'
     choices = ''.join(
         f'<li><strong>{label}</strong> ({value}) — {escape(preset["choices"][value])}.</li>'
         for value, label in [(1, 'Yes'), (0, 'No')])
@@ -41,6 +43,6 @@ def preset_content(preset):
           <button class="copy-code" type="button" hidden>Copy</button></div>
           <pre><code data-language="powershell">{escape(example, quote=False)}</code></pre></div>
         <p>SetupComplete writes <code>{escape(row["name"])}</code> as a DWORD in the
-        64-bit registry view. For all preset values and registry paths, see
-        <a href="registry-staging.html#builder-settings">Registry settings</a>.</p>'''
+        64-bit registry view. See <a href="registry-staging.html">Registry settings</a>
+        for details about staging and verification.</p>'''
     return body, headings

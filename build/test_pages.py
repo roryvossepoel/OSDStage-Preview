@@ -289,7 +289,7 @@ class PagesTests(unittest.TestCase):
                 self.assertEqual([(lang, unescape(code)) for lang, code in actual], original)
 
     def test_windows_preset_guides_follow_builder_choices(self):
-        self.assertEqual(len(PRESETS), 5)
+        self.assertEqual(len(PRESETS), 7)
         for route, preset in PRESETS.items():
             with self.subTest(preset=route):
                 page = OUT / route
@@ -298,6 +298,10 @@ class PagesTests(unittest.TestCase):
                 self.assertIn('../builder/#/start/' + row['name'], self.docs[page].links)
                 self.assertIn('../builder/#/browse/presets', self.docs[page].links)
                 self.assertIn('../commands.html#Add-OSDStageRegistryValue', self.docs[page].links)
+                if preset.get('policyUrl'):
+                    self.assertIn(preset['policyUrl'], self.docs[page].links)
+                    self.assertIn(preset['support'], html)
+                    self.assertIn(preset['note'], html)
                 for term in (preset['question'], *preset['choices'], row['path'], row['name'],
                              '-Value ' + row['value'] + ' -Registry64'):
                     self.assertIn(term, html)
