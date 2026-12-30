@@ -99,18 +99,18 @@ def build():
             pinned = pattern.sub(lambda m: m[1]+docs_ref+m[2], original)
             if pinned != original:
                 path.write_text(pinned, encoding='utf-8')
-    # Version shared stylesheets and scripts from their actual bytes.
+    # Version the shared header CSS and JavaScript and homepage/report CSS from their actual bytes.
     # This keeps preview updates visible without requiring a hard refresh,
     # while retaining the same relative URLs on root and nested Pages sites.
     versions = {name: hashlib.sha256((OUT / 'assets' / name).read_bytes()).hexdigest()[:16]
-                for name in ('site.css', 'site.js', 'home.css', 'report.css', 'authoring.css', 'workflow.css', 'workflow.js', 'troubleshooting.css', 'troubleshooting.js', 'commands.css', 'commands.js', 'components.css', 'components.js')}
-    shared_asset = re.compile(r'((?:href|src)="(?:\.\./)*assets/((?:site|workflow|troubleshooting|commands|components)\.(?:css|js)|(?:home|report|authoring)\.css))(?:\?v=[^"#]*)?"')
-    # The independent builders can also reference the shared Builder modules.
+                for name in ('site.css', 'site.js', 'home.css', 'report.css', 'workflow.css', 'workflow.js', 'troubleshooting.css', 'troubleshooting.js', 'commands.css', 'commands.js', 'components.css', 'components.js')}
+    shared_asset = re.compile(r'((?:href|src)="(?:\.\./)*assets/((?:site|workflow|troubleshooting|commands|components)\.(?:css|js)|(?:home|report)\.css))(?:\?v=[^"#]*)?"')
+    # Refresh the Builder and catalog scripts and styles together when their contents change.
     local_asset = re.compile(r'((?:src|href)=")((?:\.\./builders?/)?[\w.-]+\.(?:js|css))(?:\?v=[^"#]*)?"')
     for page in OUT.rglob('*.html'):
         original = page.read_text(encoding='utf-8')
         versioned = shared_asset.sub(lambda match: f'{match[1]}?v={versions[match[2]]}"', original)
-        if page.parent.name in ('builders', 'builder', 'catalog', 'catalog-builder', 'package-builder'):
+        if page.parent.name in ('builders', 'builder', 'catalog'):
             def version_asset(match):
                 digest = hashlib.sha256((page.parent / match[2]).read_bytes()).hexdigest()[:16]
                 return f'{match[1]}{match[2]}?v={digest}"'
