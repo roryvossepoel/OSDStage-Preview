@@ -63,7 +63,7 @@ const Workspace = (() => {
     "DesktopSettings": "Configure Start menu and taskbar pins",
     "DefaultAssociations": "Set default apps for files and protocols",
     "RegistrySettings": "Configure machine registry keys and values",
-    "WindowsUpdate": "Install updates or scan, with optional drivers and firmware"
+    "WindowsUpdate": "Scan or install updates during SetupComplete, with optional drivers and firmware"
   };
   function host(value){try{return new URL(value).host;}catch{return '';}}
   function status(text){$('workspace-status').textContent=text;}

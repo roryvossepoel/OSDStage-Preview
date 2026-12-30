@@ -102,6 +102,8 @@ def article(guide, category, commands, body, headings, preset=None):
     if preset and preset.get('policyUrl'):
         source_url = preset['policyUrl']
         source_label = 'Microsoft policy reference'
+    related = ('<a class="text-link" href="oobe-updates.html#update-timing">Compare update stages</a>'
+               if guide.slug == 'windows-update' else '')
     links = ''.join(f'<a href="../commands.html#{name}"><code>{name.replace("OSDStage", "OSDStage<wbr>")}</code></a>'
                     for name in commands)
     toc = ''.join(f'<a href="#{escape(key)}">{escape(label)}</a>' for key, label in headings)
@@ -121,6 +123,7 @@ def article(guide, category, commands, body, headings, preset=None):
           <a href="#overview">Overview</a>{toc}
         </nav>
         <nav class="documentation-links" aria-label="Related resources">
+          {related}
           <a class="text-link" href="../troubleshooting.html">Troubleshooting</a>
           <a class="text-link" href="{escape(source_url)}">{source_label}</a>
         </nav>

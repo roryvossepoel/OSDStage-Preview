@@ -128,12 +128,13 @@ const BuilderCore = (() => {
   },
   {
    id:'oobe-updates',title:'OOBE updates',
-   description:'Control approved critical updates during Windows setup (OOBE).',
+   description:'Set the Windows policy for critical updates during OOBE.',
    question:'Allow critical updates during OOBE?',
-   choices:['Block approved critical updates during OOBE','Allow approved critical updates during OOBE'],
+   choices:['Block these updates (Windows default)','Allow Windows to install approved critical updates'],
    comments:['OOBE updates - Block approved critical updates during OOBE.','OOBE updates - Allow approved critical updates during OOBE.'],
-   note:'This policy is separate from the OSDStage Windows Update step. Update pauses still apply. The zero-day patch page is unaffected.',
-   support:'Windows 11 Pro, Enterprise, Education and IoT Enterprise. Requires 24H2 or later, or 22H2 or 23H2 with KB5040527 or a later cumulative update.',
+   note:'You can set this policy with or without Autopilot. Add Windows Update for a separate scan or installation during SetupComplete. Intune can change this policy during enrollment.',
+   detail:'Leave this preset out to keep the current policy. Windows defaults to 0. Update pauses still apply. This setting leaves the zero-day patch (ZDP) page unchanged.',
+   support:'The policy is available on Windows 11 Pro, Enterprise, Education and IoT Enterprise from 24H2, and on 22H2 or 23H2 with KB5040527 or later.',
    policyUrl:'https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-system#allowoobeupdates',
    row:{path:'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\OOBE',name:'AllowOOBEUpdates',value:'1'}
   },

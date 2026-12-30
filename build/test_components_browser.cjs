@@ -87,7 +87,7 @@ test('Every read-only card links to its guide, related commands and exact Builde
     if (!expected.has(guide)) expected.set(guide, new Set());
     expected.get(guide).add(command);
   }
-  // The registry command links back to the full registry guide. Its five presets
+  // The registry command links back to the full registry guide. Its presets
   // each have their own focused article and a forward link to the same cmdlet.
   assert.equal(expected.size, 27);
   for (const [guide,entries] of groups) {
@@ -256,6 +256,29 @@ test('Mobile contents, section links and copy controls work in dark mode', async
   assert.equal(await page.evaluate(() => window.copied), await json.locator('code').textContent());
   await page.setViewportSize({width:1280,height:800});
   await page.locator('.component-toc a[href="#repository-layout"]').waitFor();
+});
+
+test('Both update guides lead to the same three stage choices on mobile', async t => {
+  const context = await openSite(t, {viewport:{width:320,height:760}});
+  const page = await context.newPage();
+  await page.goto(base + 'components/windows-update.html');
+  await page.getByRole('link', {name:'Compare update stages'}).click();
+  await page.waitForURL(base + 'components/oobe-updates.html#update-timing');
+  const table = page.locator('.update-timing');
+  await page.evaluate(() => document.fonts.ready);
+  assert(await table.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  assert.deepEqual(await table.locator('tr').evaluateAll(rows =>
+    rows.map(row => [...row.cells].map(cell => cell.textContent))), [
+    ['Stage', 'Windows Update', 'OOBE updates'],
+    ['SetupComplete only', 'Install updates', 'No'],
+    ['OOBE only', 'Leave out', 'Yes'],
+    ['Both stages', 'Install updates', 'Yes']
+  ]);
+  const body = page.locator('.component-prose');
+  for (const term of ['Windows default', 'zero-day patch', 'without Autopilot', 'All Devices', 'Autopilot device preparation'])
+    assert((await body.textContent()).includes(term), term);
+  await body.locator('a[href="windows-update.html"]').click();
+  await page.waitForURL(base + 'components/windows-update.html');
 });
 
 test('Every guide fits a narrow screen and has locally available icons and diagrams', async t => {
