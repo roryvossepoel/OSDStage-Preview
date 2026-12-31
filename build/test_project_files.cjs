@@ -29,6 +29,28 @@ test('restores the module, applications and their options, Windows settings and 
   assert.match(code.split('\r\n').filter(line=>/^    Add-OSDStage/.test(line)).at(-1),/^    Add-OSDStageWindowsUpdate\b/);
  }
 });
+test('projects preserve the Shift+F10 opt-in only for Reboot and Shutdown',()=>{
+ const parts={updates:{scanOnly:true}};
+ for(const final of ['None','Reboot','Shutdown']){
+  const project={base:{final},parts};
+  const data=JSON.parse(save(project));
+  assert(!Object.hasOwn(data.foundation,'disableShiftF10'));
+  assert.doesNotMatch(W.build(load(project)).code,/DisableCMDRequest\.TAG/);
+  data.foundation.disableShiftF10=false;
+  assert.equal(P.open(JSON.stringify(data)).project.base.disableShiftF10,false);
+  for(const invalid of ['true',1,null,...(final==='None'?[true]:[])]){
+   data.foundation.disableShiftF10=invalid;
+   assert.throws(()=>P.open(JSON.stringify(data)));
+  }
+  if(final==='None')continue;
+  project.base.disableShiftF10=true;
+  roundTrip(project);
+  assert.equal(JSON.parse(save(project)).foundation.disableShiftF10,true);
+  const restored=load(project);
+  assert.equal(restored.base.disableShiftF10,true);
+  assert.match(W.build(restored).code,/DisableCMDRequest\.TAG/);
+ }
+});
 test('OOBE updates and Start recommendations retain explicit choices independently of Windows Update and Start pins',()=>{
  for(const [id,name] of [['oobe-updates','AllowOOBEUpdates'],['start-recommendations','HideRecommendedSection']]){
   for(const value of ['0','1']){
@@ -258,6 +280,15 @@ const packageData=()=>JSON.parse(savedProject);
 const packageRows=()=>packageData().packages.map(p=>({...p,verified:true,blocked:false,status:'ready',
  type:p.id==='SampleFont'?'Font':'App',name:'Private name',manifestUrl:'https://example.test/?sig=PRIVATE'}));
 
+test('format 3 retains the Shift+F10 choice while a catalog is disconnected',()=>{
+ const file=packageData();
+ Object.assign(file.foundation,{final:'Shutdown',disableShiftF10:true});
+ const copy=JSON.parse(save(P.open(JSON.stringify(file)).project));
+ assert.equal(copy.schemaVersion,3);
+ assert.deepEqual(copy.foundation,file.foundation);
+ assert.deepEqual(copy.packages,file.packages);
+});
+
 test('compare saved versions and hashes with verified manifests only, including the preview demo',async()=>{
  const R=require('../site/builder/repository-engine.js');
  const rows=await R.scan('https://catalog.test/catalog.json',new AbortController().signal,()=>{},[],async url=>{
@@ -334,6 +365,7 @@ for(const v of [1,2,3])test('format '+v+' retains its PowerShell before and afte
  const {project}=P.open(original);
  const saved=save(project),copy=P.open(saved).project;
  assert.equal(JSON.parse(saved).schemaVersion,v===1?2:v);
+ assert(!Object.hasOwn(JSON.parse(saved).foundation,'disableShiftF10'));
  for(const current of [project,copy]){
   const rows=v===3?packageRows():[];
   if(v===3){

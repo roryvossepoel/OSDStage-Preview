@@ -252,6 +252,9 @@ function renderReview() {
       out.files.map(file => '<li>' + h(file.purpose) + ' <code>' + h(file.path) + '</code></li>').join('') +
       '</ul><p>The download includes only the PowerShell script. Supply the listed files separately. For relative paths, place the <code>Files</code> folder next to your deployment script. Absolute paths must be accessible in WinPE.</p></div>';
   }
+  if(BuilderScopes.baseState(project.base||{}).disableShiftF10){
+    feedback.append(byId('review-shift-warning').content.cloneNode(true));
+  }
   if(BuilderCore.hasInlineWifiPassword(BuilderComponents.state('wifi',project.parts.wifi||{}))){
     feedback.append(byId('review-wifi-warning').content.cloneNode(true));
   }

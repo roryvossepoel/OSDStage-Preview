@@ -39,6 +39,7 @@
     const selections=F.review(input),base=BuilderScopes.baseState(input.base);
     const version=base.moduleSource==='local'?'Local module':base.moduleVersion==='current'?'Current from PowerShell Gallery':'Version '+base.moduleVersion;
     paragraph(version+' · Final action: '+base.final);
+    if(base.disableShiftF10)paragraph('Disable Shift+F10 during OOBE after a successful OSDStage deployment.');
     const paths=BuilderScopes.importedPaths(base);
     if(paths.length)paragraph('Imported settings · '+paths.map(({label,key})=>label+' — '+base[key]).join(' · '));
     if(selections.length){

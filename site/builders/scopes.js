@@ -4,8 +4,10 @@ const BuilderScopes=(()=>{
  const baseKeys=['mode','moduleSource','moduleVersion','modulePath','cache','windowsPath','source','catalog','final','cleanup','preventSleep','enableBuiltIns','logDirectory','resultDirectory','logPath','resultPath'];
  const appKeys=['mode','source','catalog','repoSelected','repoItems','selected','skipRefresh','appOptions','officeMode','officeFallback','officeXmlPath','officeVersion','officeRemoveMsi','officeAcceptEula','officeFileFormat','officeExtraLanguages','officeDevice','officeUpdates','officeArchitecture','officeAddonLanguage','officeChannel','officeProduct','officeLanguages','officeShared','officeVisio','officeProject','officeExclude','firefoxChannel','firefoxLanguage','dotnetType','dotnetChannel','dotnetRuntime','dotnetDesktop'];
  function pick(input,keys){const s=C.defaults();for(const k of keys)if(Object.hasOwn(input,k))s[k]=input[k];return s;}
+ const canDisableShiftF10=final=>final==='Reboot'||final==='Shutdown';
  function baseState(input){
   const s={...pick({moduleVersion:'current',...input},baseKeys),baseOnly:true};
+  s.disableShiftF10=canDisableShiftF10(s.final)&&input?.disableShiftF10===true;
   // The folder already takes precedence in generated scripts. Never retain
   // a dormant file name that could take effect again after clearing a folder.
   for(const {key,path,folder,file} of C.outputFolders){
@@ -64,5 +66,5 @@ const BuilderScopes=(()=>{
  }
  function appFiles(input,apps){return C.requiredFiles(appState(input),apps);}
  function appPackage(input,apps){return {'Apps-Stage.ps1':appCode(input,apps,'stage'),'Apps-Prepare.ps1':appCode(input,apps,'prepare'),'README.txt':'These are components, not standalone scripts.\r\nPaste Apps-Stage.ps1 into your base staging script before Test-OSDStageDeployment.\r\nFor cache preparation, paste Apps-Prepare.ps1 after importing and configuring OSDStage in your own preparation script. Run preparation on full Windows.\r\nConfigure the same repository catalog and cache label in your base.\r\nFiles you supply yourself (not included):\r\n'+appFiles(input,apps).map(f=>f.path+' — '+f.purpose).join('\r\n')};}
- return {baseState,appState,importedPaths,validateBase,validateApps,architectureCompatible,baseCode,appCode,appFiles,appPackage};
+ return {baseState,canDisableShiftF10,appState,importedPaths,validateBase,validateApps,architectureCompatible,baseCode,appCode,appFiles,appPackage};
 })();if(typeof module!=='undefined'&&module.exports)module.exports=BuilderScopes;

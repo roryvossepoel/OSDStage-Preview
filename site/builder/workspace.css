@@ -222,6 +222,8 @@ body.workspace-preview-page{display:flex;flex-direction:column;min-height:100vh;
 .workspace-base-form .base-awake{display:flex;align-items:center;gap:6px;margin-top:12px;flex-wrap:wrap}
 .workspace-base-form .base-awake .inlinecheck{margin:0;gap:8px;font-size:1rem;font-weight:500;line-height:1.5;cursor:pointer}
 .workspace-base-form .base-awake input[type=checkbox]{width:16px;height:16px;flex-shrink:0}
+.workspace-base-form #base-shift-option{flex-wrap:nowrap}
+#base-shift-option .inlinecheck{text-wrap:balance}
 .workspace-next{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:22px;padding-top:14px;border-top:1px solid var(--edge)}
 #foundation-view .workspace-next{justify-content:flex-end;border-top:0;padding-top:0}
 .workspace-next .workspace-back{margin:0}

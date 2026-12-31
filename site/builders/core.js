@@ -492,13 +492,63 @@ const BuilderCore = (() => {
   }
   return checks;
  }
+ // The Builder runs in WinPE. Only the installed OS may create the TAG, once
+ // the guarded Runner has succeeded and its final action worker is attached.
+ function deploymentValidation(s,command,indent=''){
+  if(s.disableShiftF10!==true||!['Reboot','Shutdown'].includes(s.final))return command;
+  const lines=String.raw`$deployment = ${command.trimStart()}
+$deployment
+
+# Disable Shift+F10 in OOBE after a successful OSDStage run.
+# Use the validated offline target. Leave any existing TAG in place.
+if ($deployment.FinalAction -ne '${s.final}' -or -not $deployment.Valid) {
+    throw 'The staged final action does not match the selected power action.'
+}
+$setupPath = $deployment.SetupCompletePath
+$deploymentId = ([guid]$deployment.DeploymentId).ToString('D')
+$actionDir = '%ProgramData%\OSDStage\FinalActions\' + $deploymentId
+$tag = '%SystemRoot%\Setup\Scripts\DisableCMDRequest.TAG'
+$onSuccess = @(
+    'if "%OSDStage_PREINSTALL_EXITCODE%"=="0" if "%OSDStage_EXITCODE%"=="0"'
+    ('if exist "' + $actionDir + '\Ready" if not exist "' + $actionDir + '\Cancel"')
+    ('if not exist "' + $actionDir + '\Finished.json"')
+    ('if not exist "' + $tag + '" (type nul >> "' + $tag + '")')
+) -join ' '
+
+# Keep the module's own blocks intact and preserve unrelated bytes and line endings.
+$encoding = [Text.Encoding]::GetEncoding(28591)
+$original = $encoding.GetString([IO.File]::ReadAllBytes($setupPath))
+$guard = 'if not "%OSDStage_EXITCODE%"=="0" exit /b %OSDStage_EXITCODE%'
+$end = [regex]::Matches($original, '(?m)^' + [regex]::Escape($guard) + '(\r?\n):: OSDStage End(?=\r?$)')
+if ($end.Count -ne 1) { throw 'Unexpected SetupComplete runner block. No changes were made.' }
+$newline = $end[0].Groups[1].Value
+$offset = $end[0].Index + $end[0].Length
+$marker = ':: OSDStage Builder - Shift+F10'
+$block = $newline + $marker + $newline + $onSuccess
+if ($original.Contains($marker)) {
+    if (-not $original.Substring($offset).StartsWith($block + $newline) -and
+        $original.Substring($offset) -ne $block) {
+        throw 'Review the existing Shift+F10 block in SetupComplete.cmd before restaging.'
+    }
+} else {
+    $updated = $original.Insert($offset, $block)
+    $temporary = $setupPath + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
+    try {
+        [IO.File]::WriteAllBytes($temporary, $encoding.GetBytes($updated))
+        [IO.File]::Replace($temporary, $setupPath, [NullString]::Value)
+    } finally {
+        if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) }
+    }
+}`;
+  return lines.split(/\r?\n/).map(line=>line?indent+line:'').join('\r\n');
+ }
  function renderDeployment(s, blocks, compact, requirements=[]) {
   const config = deploymentConfiguration(s, compact);
   return [
    ...deploymentSetup(s), ...importModule(s,'stage'), ...moduleCompatibilityChecks(requirements), '',
    line({name:'Set-OSDStageConfiguration',params:config}), '',
    blocks.join('\r\n\r\n'), '',
-   line({name:'Test-OSDStageDeployment',params:{ThrowOnFailure:true},dest:true}, s.windowsPath)
+   deploymentValidation(s,line({name:'Test-OSDStageDeployment',params:{ThrowOnFailure:true},dest:true}, s.windowsPath))
   ].join('\r\n');
  }
  function renderScript(s,apps,phase){const prep=phase==='prepare',q=commands(s,apps,phase);
@@ -721,6 +771,6 @@ const BuilderCore = (() => {
   if(repository)return componentGuide('repository.md');
   return own(appDocumentation,id)?componentGuide(appDocumentation[id]):'../guides.html#apps';
  }
- return {outputFolders,isLegacyGallery,compactDefaults,appVersionParameters,requiredModuleParameters,moduleCompatibilityIssue,moduleCompatibilityChecks,normalizeRuntimeSelection,isRuntimeApp,isPrerequisiteApp,componentGuide,appDocumentationUrl,zoomOptionError,webexOptionError,orderedFileOperations,parseStartJson,validatePins,parseAssociationXml,validateAssociationRows,knownDriverClasses,driverClassList,driverClassMode,validDriverClass,validEnvironmentPath,resolveRegistryTarget,registryPresets,registryPresetTarget,registryPresetFor,commandComment,hasInlineWifiPassword,wifiPasswordPrompt,validWifiPassword,withoutWifiPassword,withDeploymentFiles,renderScript,renderDeployment,deploymentSetup,deploymentConfiguration,importModule,line,inputRef,APP_OPTIONS,LANGUAGES,officeLegacyOptions,requiredFiles,packageFiles,review,defaults,ps,list,url,parseCatalog,manifest,selected,repos,configCount,validate,generate,commands,importSettings,supportedDotNetChannels};
+ return {outputFolders,isLegacyGallery,compactDefaults,appVersionParameters,requiredModuleParameters,moduleCompatibilityIssue,moduleCompatibilityChecks,normalizeRuntimeSelection,isRuntimeApp,isPrerequisiteApp,componentGuide,appDocumentationUrl,zoomOptionError,webexOptionError,orderedFileOperations,parseStartJson,validatePins,parseAssociationXml,validateAssociationRows,knownDriverClasses,driverClassList,driverClassMode,validDriverClass,validEnvironmentPath,resolveRegistryTarget,registryPresets,registryPresetTarget,registryPresetFor,commandComment,hasInlineWifiPassword,wifiPasswordPrompt,validWifiPassword,withoutWifiPassword,withDeploymentFiles,renderScript,renderDeployment,deploymentValidation,deploymentSetup,deploymentConfiguration,importModule,line,inputRef,APP_OPTIONS,LANGUAGES,officeLegacyOptions,requiredFiles,packageFiles,review,defaults,ps,list,url,parseCatalog,manifest,selected,repos,configCount,validate,generate,commands,importSettings,supportedDotNetChannels};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=BuilderCore;

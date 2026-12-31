@@ -23,6 +23,30 @@ test('readable script has one foundation, native Office parameters and one final
  assert.equal((result.code.match(/Test-OSDStageDeployment/g)||[]).length,1);
  assert(result.code.indexOf('Add-OSDStageWindowsUpdate')<result.code.indexOf('Test-OSDStageDeployment'));
 });
+test('Shift+F10 staging uses the validated target and requires explicit consent and a power action in both exporters',()=>{
+ for(const generate of ['Deployment.build','WorkspaceCode.build']){
+  for(const final of ['Reboot','Shutdown','None']){
+   const base={final,windowsPath:'D:\\'};
+   context.shiftProject={base,parts:{updates:{scanOnly:true}}};
+   const build=()=>evaluate(generate+'(shiftProject)').code;
+   const ordinary=build();
+   assert.match(ordinary,/Test-OSDStageDeployment/);
+   assert.doesNotMatch(ordinary,/DisableCMDRequest|Shift\+F10/);
+   for(const flag of [false,'true',1,true]){
+    base.disableShiftF10=flag;
+    const script=build();
+    if(final==='None'||flag!==true){assert.equal(script,ordinary);continue;}
+    assert.equal(script.match(/Test-OSDStageDeployment/g).length,1);
+    assert.match(script,/\$deployment = Test-OSDStageDeployment -ThrowOnFailure -WindowsPath 'D:\\'/);
+    assert(script.includes("$deployment.FinalAction -ne '"+final+"'"));
+    assert(script.includes('$setupPath = $deployment.SetupCompletePath'));
+    assert(script.includes('if "%OSDStage_PREINSTALL_EXITCODE%"=="0" if "%OSDStage_EXITCODE%"=="0"'));
+    assert(script.includes('DisableCMDRequest.TAG'));
+    assert.doesNotMatch(script,/Add-OSDStageFile|Set-Content|shutdown\.exe|Restart-Computer|Stop-Computer/i);
+   }
+  }
+ }
+});
 test('only WinPE installations from PowerShell Gallery skip the publisher check',()=>{
  for(const moduleVersion of ['current','1.1.0','1.1.0-rc1','local']){
   const local=moduleVersion==='local';
@@ -299,7 +323,12 @@ test('JSON project round-trip preserves all three modes, upgrades legacy desktop
    assert.doesNotMatch(script,/ -Mode /);
    assert.match(script,/Add-OSDStageWindowsUpdate -IncludeDrivers -ExcludeDriverClass @\('Firmware',\s*'Vendor Audio'\)/);
    assert.doesNotMatch(script,/ -DriverClass /);
-   if(build==='WorkspaceCode.build')fs.writeFileSync(path.join(out,'combined-preview.ps1'),'\ufeff'+result.code);
+   if(build==='WorkspaceCode.build'){
+    // Include the optional SetupComplete commands in the workflow's PowerShell parser coverage.
+    const withPower=evaluate("WorkspaceCode.build({...roundTrip,base:{...roundTrip.base,final:'Shutdown',disableShiftF10:true}})");
+    assert.match(withPower.code,/DisableCMDRequest\.TAG/);
+    fs.writeFileSync(path.join(out,'combined-preview.ps1'),'\ufeff'+withPower.code);
+   }
   }
  }
 });

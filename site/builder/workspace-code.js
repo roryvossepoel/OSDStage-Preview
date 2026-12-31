@@ -77,7 +77,7 @@ const WorkspaceCode=(()=>{
           else section(code,D.title(key),lines);
         }
       }
-      section(code,'Validate the staged deployment',[format({name:'Test-OSDStageDeployment',params:{ThrowOnFailure:true},dest:true})]);
+      section(code,'Validate the staged deployment',[C.deploymentValidation(base,format({name:'Test-OSDStageDeployment',params:{ThrowOnFailure:true},dest:true}),indent)]);
       return {...result,code:code.concat('}','').join(NL)};
     });
   }

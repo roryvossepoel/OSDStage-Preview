@@ -134,6 +134,54 @@ test('Deployment Builder downloads editable choices and restores the same script
   assert.deepEqual(errors,[]);
 });
 
+test('Shift+F10 blocking requires a final action and clears when switching to None',async t => {
+  const {page,errors}=await openBuilder(t);
+  const final=page.locator('#base-final'),block=page.locator('#base-disableShiftF10');
+  assert.equal(await final.inputValue(),'None');
+  assert(await block.isHidden());
+
+  const earlier=await fs.readFile(path.join(__dirname,'fixtures','project-history','v2.osdstage.json'));
+  await selectProject(page,earlier);
+  await page.locator('#project-confirm').click();
+  await block.waitFor();
+  assert.equal(await final.inputValue(),'Reboot');
+  assert.equal(await block.isChecked(),false);
+  await block.check();
+  await final.selectOption('None');
+  assert(await block.isHidden());
+  assert(!Object.hasOwn(JSON.parse(await downloadProject(page)).foundation,'disableShiftF10'));
+
+  await final.selectOption('Shutdown');
+  await block.waitFor();
+  assert.equal(await block.isChecked(),false);
+  await block.check();
+  const saved=await downloadProject(page);
+  assert.equal(JSON.parse(saved).foundation.disableShiftF10,true);
+  await page.reload();
+  await selectProject(page,saved);
+  await page.locator('#project-confirm').click();
+  await block.waitFor();
+  assert.equal(await final.inputValue(),'Shutdown');
+  assert(await block.isChecked());
+  await page.locator('#foundation-continue').click();
+  await page.locator('#repository-continue').click();
+  const code=await review(page);
+  const warning=page.locator('#review-shift-title');
+  assert(await warning.isVisible());
+  assert.match(code,/-FinalAction 'Shutdown'/);
+  assert.match(code,/DisableCMDRequest\.TAG/);
+
+  await page.locator('#start-step').click();
+  await final.selectOption('None');
+  await page.locator('#foundation-continue').click();
+  await page.locator('#repository-continue').click();
+  const cleared=await review(page);
+  assert(await warning.isHidden());
+  assert.match(cleared,/Test-OSDStageDeployment/);
+  assert.doesNotMatch(cleared,/DisableCMDRequest\.TAG/);
+  assert.deepEqual(errors,[]);
+});
+
 test('Expired runtime stays editable and blocks PowerShell until explicitly replaced or removed',async t => {
   const {page,errors} = await openBuilder(t);
   await page.clock.setFixedTime(new Date('2026-12-27T12:00:00Z'));

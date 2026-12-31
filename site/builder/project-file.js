@@ -4,7 +4,7 @@ const DeploymentProject = (() => {
   'use strict';
   const C=BuilderCore, S=BuilderScopes, B=BuilderComponents, D=Deployment;
   const format='OSDStageProject', maxBytes=5*1024*1024;
-  // Formats 2 and 3 share one fixed set of fields. Only format 3 records
+  // Formats 2 and 3 share the same Foundation fields. Only format 3 records
   // package versions and hashes. Keep these contracts independent of the UI.
   const formats=new Map([[1,upgradeV1],[2,readV2],[3,readV3]]);
   const baseFields=['moduleSource','moduleVersion','modulePath','cache','windowsPath','final','cleanup',
@@ -212,7 +212,10 @@ const DeploymentProject = (() => {
       if(settings.fileOperations)settings.fileOperations=settings.fileOperations.map(({_order,...row})=>({...row,order:_order}));
       return {id,settings};
     });
-    return {format,schemaVersion:2,name,foundation:pick(base,baseFields),
+    // Omit the opt-in flag when off so existing projects still open in older Builders.
+    const foundation=pick(base,baseFields);
+    if(base.disableShiftF10)foundation.disableShiftF10=true;
+    return {format,schemaVersion:2,name,foundation,
       catalogRequired:!!project.reconnectCatalog||base.source!=='builtin'||hasPackages(parts),components};
   }
   function hasPackages(parts){
@@ -301,8 +304,11 @@ const DeploymentProject = (() => {
   function open(text){
     const data=parse(text),file=formats.get(data.schemaVersion)(data);
     const migrated=data.schemaVersion!==file.schemaVersion,recorded=Object.hasOwn(file,'packages');
-    shape(file.foundation,baseFields,'Foundation');
-    const base=S.baseState(C.importSettings({schemaVersion:2,...file.foundation},APPS));
+    const {disableShiftF10=false,...foundation}=file.foundation||{};
+    shape(foundation,baseFields,'Foundation');
+    requireValue(typeof disableShiftF10==='boolean'&&(!disableShiftF10||S.canDisableShiftF10(foundation.final)),
+      'Invalid Shift+F10 setting. Choose Reboot or Shutdown to disable Shift+F10.');
+    const base=S.baseState({...C.importSettings({schemaVersion:2,...foundation},APPS),disableShiftF10});
     // Known legacy paths can be repaired in Foundation. Keep all other import
     // checks strict and reject characters that single-line inputs would lose.
     const pathKeys=['windowsPath',...C.outputFolders.flatMap(({key,path})=>[key,path])];

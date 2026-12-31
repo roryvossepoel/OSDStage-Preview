@@ -330,6 +330,12 @@
     <h2 id="review-title" tabindex="-1" class="builder-group-title">Review &amp; Download</h2>
     <p class="review-intro" id="review-intro">Configure your Windows deployment to run the generated PowerShell script in WinPE after the Windows image is applied and before the first reboot.</p>
     <div id="review-help"></div>
+    <template id="review-shift-warning">
+      <div class="project-empty" role="note" aria-labelledby="review-shift-title">
+        <strong id="review-shift-title">Shift+F10 during OOBE</strong>
+        <p>After OSDStage succeeds, the next boot blocks the command prompt in OOBE. This limits local troubleshooting if Autopilot fails later. <a href="#/start">Edit Foundation</a></p>
+      </div>
+    </template>
     <template id="review-wifi-warning">
       <div class="wifi-credential-warning" role="note" aria-labelledby="review-wifi-title">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 2.5 18a2 2 0 0 0 1.7 3h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/></svg>

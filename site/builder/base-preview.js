@@ -85,6 +85,13 @@ function render(){
    '<b>Reboot</b> restarts the device after a successful deployment.<br><br>'+
    '<b>Shutdown</b> turns off the device after a successful deployment.<br><br>'+
    'If deployment fails, OSDStage skips the selected action.')+
+ `<div class="base-awake" id="base-shift-option">
+   <label class="inlinecheck" for="base-disableShiftF10"><input id="base-disableShiftF10" type="checkbox" data-key="disableShiftF10">Disable Shift+F10 after successful deployment</label>
+   ${helpControl('Disable Shift+F10 after successful deployment','disableShiftF10',
+     'After the OSDStage Runner succeeds, the script creates <code>DisableCMDRequest.TAG</code> to block the Shift+F10 command prompt during OOBE at the next boot.<br><br>'+
+     'If PreInstall or the Runner fails, the shortcut stays unchanged. A later Autopilot failure does not restore access.<br><br>'+
+     'Clearing this option affects new scripts. It does not undo an earlier deployment on the same image.')}
+ </div>`+
  `<details id="base-advanced" class="base-advanced" ${advancedOpen?'open':''}><summary>Advanced settings</summary><div class="advanced-fields"><p class="advanced-intro" id="advanced-intro">The default settings are recommended for most deployments.</p><section id="imported-settings" hidden></section>`+
 
  field('USB cache volume label','cache','OSDStage automatically detects the USB cache by its volume label. Keep <code>OSDCloud</code> unless your USB drive uses a different label.<br>'+helpLink('../guides.html#cache','How caching works'))+
@@ -104,12 +111,21 @@ function render(){
    folder)).join('')+
  `<div class="base-awake"><label class="inlinecheck" for="base-preventSleep"><input id="base-preventSleep" type="checkbox" data-key="preventSleep" ${s.preventSleep?'checked':''}>Keep the device awake</label>${helpControl('Keep the device awake','preventSleep','Prevents Windows from automatically going to sleep while SetupComplete installs apps, runs scripts and applies settings.<br><br>The screen can still turn off. Your power plan remains unchanged.<br><br>Keep the device connected to AC power during deployment.<br>'+helpLink('https://github.com/roryvossepoel/OSDStage/blob/main/docs/runtime.md#automatic-sleep-prevention','View sleep prevention'))}</div>`+
  '</div></details>';
+ function updateShiftOption(){
+   const available=S.canDisableShiftF10(s.final);
+   if(!available)s.disableShiftF10=false;
+   $('base-shift-option').hidden=!available;
+   $('base-disableShiftF10').disabled=!available;
+   $('base-disableShiftF10').checked=s.disableShiftF10;
+ }
+ updateShiftOption();
  $('base-advanced').addEventListener('toggle',e=>{advancedOpen=e.target.open;if(!advancedOpen)FoundationHelp.close();});
  $('base-form').querySelectorAll('[data-key]').forEach(el=>{
    const key=el.dataset.key;
    el[el.tagName==='SELECT'||el.type==='checkbox'?'onchange':'oninput']=()=>{
      markChanged();
      s[key]=el.type==='checkbox'?el.checked:el.value;
+     if(key==='final')updateShiftOption();
      const folder=C.outputFolders.find(item=>item.key===key);
      if(folder&&s[key].trim()&&(s[folder.path]||editing===folder.path)){
        s[folder.path]='';
