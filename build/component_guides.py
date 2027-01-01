@@ -37,18 +37,22 @@ PREVIEW_GUIDES = {
         keep the current value.</p>
         <ul><li><strong>Country or region</strong> sets the home location for local content and services.</li>
         <li><strong>Regional format</strong> determines how dates, times, numbers and currency appear.</li>
-        <li><strong>System locale</strong> sets the code page for older, non-Unicode programs.
-        Leave it unchanged unless an application needs a specific code page.</li>
         <li><strong>Display language</strong> sets the language of Windows menus and dialogs.
         Its language pack must already be in the Windows image.</li>
         <li><strong>Keyboard layout</strong> determines which characters the keys type. Select a display
         language to use its default keyboard, or choose up to 16 distinct language and keyboard
-        combinations. The first is the default.</li></ul>""",
+        combinations. The first is the default.</li></ul>
+        <p>Under <strong>Advanced settings</strong>, <strong>System locale</strong> controls the code page
+        used by older, non-Unicode programs. The default, <strong>Not configured</strong>, leaves it unchanged.
+        Choose a display language first to enable <strong>Match display language</strong>. The Builder
+        then uses the selected language for the system locale and remembers the link in the project.
+        Clearing the display language resets a linked locale to <strong>Not configured</strong>.
+        A manually selected locale stays fixed.</p>""",
         "Add-OSDStageRegionalSettings -TimeZone 'W. Europe Standard Time' -CountryOrRegion 'BE' "
-        "-RegionalFormat 'en-US' -SystemLocale 'fr-FR' -DisplayLanguage 'nl-NL' -InputLocale @('nl-NL')",
+        "-RegionalFormat 'en-US' -SystemLocale 'nl-NL' -DisplayLanguage 'nl-NL' -InputLocale @('nl-NL')",
         """Compare the country, display language and preferred keyboard at first sign-in and
-        after a restart. In this example, Dutch controls the keyboard even though the home
-        location is Belgium and the format is US English."""),
+        after a restart. In this example, the system locale and keyboard follow the Dutch
+        display language. The home location is Belgium and the format is US English."""),
     'computer-name': PreviewGuide(
         'Add-OSDStageComputerName',
         """<p>Choose <strong>Generate computer name</strong> to build a name from a serial number,

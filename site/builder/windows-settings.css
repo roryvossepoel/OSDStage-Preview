@@ -14,6 +14,14 @@
 .osdw-pair summary{cursor:pointer;font-size:var(--type-label);font-weight:600;color:var(--accent);padding:6px 0}
 .osdw-pair[open] summary{margin-bottom:6px}
 .osdw-pair .osdw-example{margin:6px 0 0 8px}
+.osdw-advanced{margin-top:16px;border-top:1px solid var(--edge);padding-top:10px}
+.osdw-advanced summary{cursor:pointer;color:var(--accent);font-size:var(--type-compact);font-weight:650;line-height:1.55;padding:8px 0}
+.osdw-advanced summary span{display:inline-block;margin-left:12px;color:var(--soft);font-size:var(--type-caption);font-weight:400}
+.osdw-advanced[open] summary span{display:none}
+.builder-dialog .dialog-body .osdw-advanced .field:has(.osdw-combo){margin:6px 0 0}
+@media(max-width:550px){
+  .osdw-advanced summary span{display:block;margin-left:1rem}
+}
 .osdw-select{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
 .builder-dialog .osdw-select .component-row-actions{gap:4px;margin-left:auto}
 .osdw-combo{position:relative;min-width:0;flex:1 1 190px}

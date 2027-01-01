@@ -671,6 +671,30 @@ test('repository architecture Skip is explicit, guarded before preflight and lim
      }
    }
  });
+ test('system locale stays unset, follows the display language, or stays fixed after reopening',()=>{
+   const regional=B.state('regional',{displayLanguage:'nl-NL'});
+   assert.equal(regional.systemLocale,'');
+   for(const [choice,expected] of [['',undefined],['MatchDisplayLanguage','en-US'],['nl-NL','nl-NL']]){
+     regional.systemLocale=choice;
+     const restored=P.open(save({base:{},parts:{regional}})).project;
+     const settings=restored.parts.regional;
+     assert.equal(settings.systemLocale,choice);
+     assert.equal(B.commands('regional',settings)[0].params.SystemLocale,choice?'nl-NL':undefined);
+     settings.displayLanguage='en-US';
+     for(const build of [D.build,W.build]){
+       const {code,issues}=build(restored);
+       assert.deepEqual(Array.from(issues),[]);
+       assert.match(code,/-DisplayLanguage 'en-US'/);
+       assert.doesNotMatch(code,/MatchDisplayLanguage/);
+       if(expected)assert(code.includes("-SystemLocale '"+expected+"'"));
+       else assert.doesNotMatch(code,/SystemLocale/);
+     }
+     assert.equal(settings.systemLocale,choice);
+   }
+   const missing={...regional,systemLocale:'MatchDisplayLanguage',displayLanguage:'',countryOrRegion:'NL'};
+   assert(B.validate('regional',missing).length);
+   assert.throws(()=>B.commands('regional',missing));
+ });
  test('default Defender checks the command itself and check-only uses switches without an update timeout',()=>{
    const defender=B.state('defender',{});
    const sample={base:{},parts:{defender}};

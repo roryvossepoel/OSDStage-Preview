@@ -89,6 +89,10 @@ async function checkNativeWindowsSettings(browser,homeUrl){
     }
     await open('RegionalSettings');
     assert(await commit.isDisabled());
+    const advanced=field('regional-advanced'),locale=field('regional-SystemLocale-input');
+    assert(await locale.isHidden());
+    assert.equal(await advanced.getAttribute('open'),null);
+    assert.equal(await locale.inputValue(),'Not configured');
     const filterRegion=async (key,query)=>{
       const input=field('regional-'+key+'-input');
       await input.click();
@@ -116,6 +120,22 @@ async function checkNativeWindowsSettings(browser,homeUrl){
     assert.equal(await zone.inputValue(),selectedZone,'Leaving without choosing restores the saved selection');
     assert.deepEqual(await save('regional'),{TimeZone:'Tokyo Standard Time'});
     await edit('regional');
+    await advanced.locator('summary').click();
+    const matching=await filterRegion('SystemLocale','Match display language');
+    assert.equal(await matching.getByRole('option').getAttribute('aria-disabled'),'true');
+    await locale.press('Escape');
+    await chooseRegion('DisplayLanguage','nl-NL','nl-NL');
+    assert(await locale.isVisible());
+    assert.equal(await locale.inputValue(),'Not configured');
+    await chooseRegion('SystemLocale','Match display language','MatchDisplayLanguage');
+    assert.equal(await locale.inputValue(),'Match display language · nl-NL');
+    assert.deepEqual(await save('regional'),{TimeZone:'Tokyo Standard Time',DisplayLanguage:'nl-NL',SystemLocale:'nl-NL'});
+    await edit('regional');
+    await advanced.locator('summary').click();
+    await chooseRegion('DisplayLanguage','en-US','en-US');
+    assert.equal(await locale.inputValue(),'Match display language · en-US');
+    await chooseRegion('DisplayLanguage','Not configured','');
+    assert.equal(await locale.inputValue(),'Not configured');
     await chooseRegion('CountryOrRegion','Belgium','BE');
     await chooseRegion('RegionalFormat','en-US','en-US');
     await chooseRegion('SystemLocale','fr-FR','fr-FR');
@@ -133,6 +153,8 @@ async function checkNativeWindowsSettings(browser,homeUrl){
     assert.deepEqual(await save('regional'),{...region,InputLocale:['0413:00020409','0409:00000409']});
     await edit('regional');
     await field('regional-auto').check();
+    await advanced.locator('summary').click();
+    assert.match(await locale.inputValue(),/fr-FR/);
     assert.deepEqual(await save('regional'),{...region,InputLocale:['nl-NL']});
     await open('ComputerName');
     assert(await field('ws-generateMode').isChecked());

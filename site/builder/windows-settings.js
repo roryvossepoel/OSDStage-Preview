@@ -178,7 +178,7 @@ const explanations={
  TimeZone:'Sets the local clock and daylight saving rules. You can set just the time zone.',
  CountryOrRegion:'Sets the home location Windows uses for local content and services.',
  RegionalFormat:'Controls how Windows shows dates, times, numbers and currency.',
- SystemLocale:'Helps older programs that do not support Unicode display text correctly.',
+ SystemLocale:'Controls how older, non-Unicode apps read text. Leave this unchanged unless an app needs it.',
  DisplayLanguage:'Sets the language of Windows menus and dialogs. The language pack must be in the image.',
  InputLocale:'Controls which characters the keys type. The first layout is the default.',
  Lang:'Choose the language Windows associates with this keyboard.',
@@ -188,7 +188,7 @@ const help={
  TimeZone:'Search for a city, UTC offset or Windows ID. Offsets show standard time. '+autoHelp,
  CountryOrRegion:'For example, choose Belgium as the home location and Dutch for Windows menus. The country code maps to a Windows geographic ID (GeoID). '+autoHelp,
  RegionalFormat:'For example, English (United States) shows a date as 12/31/2027. Dutch (Netherlands) shows 31-12-2027. The menu language stays the same. '+autoHelp,
- SystemLocale:'Leave this unchanged unless a legacy app needs a specific code page. The Windows image must support that code page. '+autoHelp,
+ SystemLocale:'Match display language follows the language selected above. Choosing a specific locale keeps it fixed. The Windows image must support its code page. '+autoHelp,
  DisplayLanguage:'Choose a language already installed in the Windows image. This step does not install language packs. AppX languages are only available after sign-in. '+autoHelp,
  InputLocale:'For example, pair Dutch with a US-International keyboard. Add up to 16 distinct combinations and move the preferred one to the top. '+autoHelp
 };
@@ -218,11 +218,19 @@ function command(component,s,name,params,switches=[]){
  return [{name:'Add-OSDStage'+name,params,dest:true,switches}];
 }
 const regionalDefaults={timeZone:'',countryOrRegion:'',regionalFormat:'',systemLocale:'',displayLanguage:'',inputLocale:[]};
+// Remember the choice in the project. PowerShell receives only a concrete locale.
+const matchDisplay='MatchDisplayLanguage';
+const systemLocale=s=>s.systemLocale===matchDisplay?s.displayLanguage:s.systemLocale;
+const canMatch=language=>Object.hasOwn(sets.DisplayLanguage,language)&&Object.hasOwn(sets.SystemLocale,language);
 const follows=s=>s.inputLocale.length===1&&!!s.displayLanguage&&s.inputLocale[0]===s.displayLanguage;
 function validateRegion(s){
  if(!strictShape(s,regionalDefaults))return ['Invalid regional settings.'];
  let errors=[];
  for(const [key,kind] of Object.entries(keys)){
+   if(key==='systemLocale'&&s.systemLocale===matchDisplay){
+     if(!canMatch(s.displayLanguage))errors.push('Choose a supported display language to match the system locale.');
+     continue;
+   }
    if(key!=='inputLocale'&&s[key]&&!Object.hasOwn(sets[kind],s[key]))errors.push('Select an available '+labels[kind].toLowerCase()+'.');
  }
  const pairs=s.inputLocale;
@@ -255,13 +263,18 @@ function dropdown(kind,value='',id='regional-'+kind,label=labels[kind],action=''
      </div>${action}
    </div>`,help[kind]);
 }
-function wireSearch(root,pairs){
+function wireSearch(root,{inputLocale:pairs,displayLanguage}){
  const body=root.closest('.dialog-body');
  for(const combo of root.querySelectorAll('.osdw-combo')){
    const kind=combo.dataset.kind,stored=combo.querySelector('input[type=hidden]'),input=combo.querySelector('[role=combobox]');
    const menu=combo.querySelector('.osdw-menu'),list=combo.querySelector('[role=listbox]'),status=combo.querySelector('.osdw-count');
    const clear=combo.querySelector('.osdw-clear'),toggle=combo.querySelector('.osdw-toggle');
    const rows=regionalChoices(kind).slice();
+   if(kind==='SystemLocale'){
+     const title='Match display language',available=canMatch(displayLanguage);
+     rows.unshift({value:matchDisplay,title,search:fold(title),detail:available?displayLanguage:'',
+       unavailable:!available,reason:displayLanguage?'This language has no supported system locale.':'Choose a display language first.'});
+   }
    if(kind==='InputLocale'&&validPair(stored.value)&&!Object.hasOwn(standardPairs,stored.value)){
      const id=stored.value,title=pairName(id);
      rows.unshift({value:id,title,detail:id,search:fold(title+' '+id+' '+catalog.languages[id.slice(0,4)].label)});
@@ -301,7 +314,7 @@ function wireSearch(root,pairs){
      clear.hidden=!input.value;
      list.innerHTML=results.map((row,i)=>{
        const disabled=blocked(row);
-       const note=row.unavailable?'Unavailable during staging':disabled?'Already selected':'';
+       const note=row.unavailable?(row.reason||'Unavailable during staging'):disabled?'Already selected':'';
        return `<div role="option" id="${list.id}-${i}" data-value="${esc(row.value)}" data-index="${i}" aria-selected="${row.value===stored.value}" aria-disabled="${!!disabled}">
          ${row.utc?'<span class="osdw-offset">'+esc(row.utc)+'</span>':''}
          <span>${esc(row.title)}${row.detail?'<span class="osdw-id">'+esc(row.detail)+'</span>':''}${note?'<span class="osdw-note">'+note+'</span>':''}</span>
@@ -360,6 +373,9 @@ function wireSearch(root,pairs){
    close();
  }
 }
+function localeSummary(s){
+ return 'System locale · '+(systemLocale(s)||'Not configured')+(s.systemLocale===matchDisplay?' (matched)':'');
+}
 function regionalForm(s){
  const one=k=>dropdown(keys[k],s[k]);
  const pairs=s.inputLocale,automatic=follows(s);
@@ -367,9 +383,11 @@ function regionalForm(s){
    'Choose a display language first. When it changes, the keyboard follows it automatically. '+autoHelp,!s.displayLanguage);
  const intro='<div class="osdw-intro">Open a list to search by name or code. Leave a field <strong>Not configured</strong> to keep its current setting.</div>';
  const linked=s.displayLanguage?'When enabled, this replaces manual layouts and follows the display language.':'Choose a display language to enable this option.';
- const top=intro+one('timeZone')+one('countryOrRegion')+one('regionalFormat')+one('systemLocale')+one('displayLanguage')+
+ const top=intro+one('timeZone')+one('countryOrRegion')+one('regionalFormat')+one('displayLanguage')+
    '<div class="osdw-auto">'+auto+'<div class="osdw-caption" id="regional-auto-hint">'+linked+'</div></div>';
- if(automatic)return top+'<div class="osdw-example">Default keyboard for '+esc(s.displayLanguage)+' · '+esc(previewTip(s.displayLanguage))+'</div>';
+ const advanced='<details id="regional-advanced" class="osdw-advanced"><summary>Advanced settings'+
+   '<span id="regional-locale-summary">'+esc(localeSummary(s))+'</span></summary>'+one('systemLocale')+'</details>';
+ if(automatic)return top+'<div class="osdw-example">Default keyboard for '+esc(s.displayLanguage)+' · '+esc(previewTip(s.displayLanguage))+'</div>'+advanced;
  const actions=(i)=>'<div class="component-row-actions">'+[['up','Move up','↑',i===0],['down','Move down','↓',i===pairs.length-1],['delete','Remove layout','×',false]]
  .map(([act,label,text,off])=>'<button type="button" class="component-move" data-ws-move="'+act+'" data-ws-index="'+i+'" aria-label="'+label+' '+(i+1)+'"'+(off?' disabled':'')+'>'+text+'</button>').join('')+'</div>';
  let keyboard=pairs.map((v,i)=>dropdown('InputLocale',v,'regional-layout-'+i,i?'Keyboard layout '+(i+1):'Default keyboard',actions(i),false)).join('');
@@ -377,14 +395,22 @@ function regionalForm(s){
    keyboard+=dropdown('InputLocale','','regional-next',pairs.length?'Add keyboard layout':'Keyboard layout');
    keyboard+='<details class="osdw-pair"><summary>Combine a language and keyboard layout</summary>'+dropdown('Lang')+dropdown('Klid')+'<button type="button" class="project-action" id="regional-add-pair" disabled>Add combination</button><span class="osdw-example" id="regional-pair" role="status"></span></details>';
  }
- return top+keyboard;
+ return top+keyboard+advanced;
 }
 const lastLayouts=new WeakMap();
 function mountRegion(root,s,render,updateOutput){
  const $=id=>root.querySelector('#regional-'+id);
- const restart=id=>{render();($(id+'-input')||$(id))?.focus({preventScroll:true})};
+ const restart=id=>{
+   const expanded=$('advanced').open;
+   render();
+   $('advanced').open=expanded;
+   ($(id+'-input')||$(id))?.focus({preventScroll:true});
+ };
  const pairs=s.inputLocale;
- wireSearch(root,pairs);
+ wireSearch(root,s);
+ $('advanced').addEventListener('toggle',e=>{
+   if(e.target.open&&e.target.contains(document.activeElement))e.target.scrollIntoView({block:'nearest'});
+ });
  $('auto').setAttribute('aria-describedby','regional-auto-hint');
  for(const [key,kind] of Object.entries(keys)){
    if(key==='inputLocale')continue;
@@ -393,8 +419,12 @@ function mountRegion(root,s,render,updateOutput){
      s[key]=e.target.value;
      if(key==='displayLanguage'){
        if(follow)s.inputLocale=s[key]?[s[key]]:[];
+       if(s.systemLocale===matchDisplay&&!canMatch(s.displayLanguage))s.systemLocale='';
        restart(kind);
-     }else updateOutput()
+     }else{
+       if(key==='systemLocale')$('locale-summary').textContent=localeSummary(s);
+       updateOutput()
+     }
    }
  }
  $('auto').onchange=e=>{
@@ -434,11 +464,11 @@ const regional={
  defaults:regionalDefaults,validate:validateRegion,form:regionalForm,mount:mountRegion,
  commands(s){
    const params={};
-   for(const [key,param] of Object.entries(keys))if(s?.[key]?.length)params[param]=s[key];
+   for(const [key,param] of Object.entries(keys))if(s?.[key]?.length)params[param]=key==='systemLocale'?systemLocale(s):s[key];
    return command(regional,s,'RegionalSettings',params)
  },
  detail(s){
-   return [s.timeZone,regionCodes[s.countryOrRegion],s.regionalFormat,s.systemLocale,s.displayLanguage,
+   return [s.timeZone,regionCodes[s.countryOrRegion],s.regionalFormat,s.systemLocale===matchDisplay?'System locale matches display language':s.systemLocale,s.displayLanguage,
      follows(s)?'Automatic keyboard':s.inputLocale.length?s.inputLocale.join(', '):''].filter(Boolean).join(' · ')
  }
 };
