@@ -50,7 +50,8 @@ let customClasses=savedClasses.filter(c=>!knownClasses.some(x=>x.toLowerCase()==
 if(type==='updates')state.driverClassMode=BuilderCore.driverClassMode(state);
 function syncDriverClasses(){state.driverClasses=BuilderCore.driverClassList([...selectedClasses,customClasses].join('\n')).join('\n');}
 function clearDriverClasses(){selectedClasses=[];customClasses='';state.driverClasses='';}
-let edited=false;
+// An editor can reject an incomplete control or sample without saving it to the project.
+let edited=false,editorIssue='';
 function draftForCommit(){
  // PATH-only configurations do not require a dummy variable.
  if(type==='variables'&&state.variables.length===1){
@@ -354,7 +355,8 @@ function render(){
    root.addEventListener('input',markEdited,true);
    root.addEventListener('change',markEdited,true);
   }
-  definition.mount(root,state,render,updateOutput);
+  editorIssue='';
+  definition.mount(root,state,render,(issue='')=>{editorIssue=issue;updateOutput()});
   FoundationHelp.mount(root);
   updateOutput();
   return;
@@ -442,7 +444,7 @@ function render(){
 }
 
 function updateOutput(){
- const errors=BuilderComponents.validate(type,draftForCommit(),project.parts);
+ const errors=editorIssue?[{message:editorIssue}]:BuilderComponents.validate(type,draftForCommit(),project.parts);
  if(definition.imageCommand&&state.repositoryIds&&!BuilderComponents.imagePackage(type,state.repositoryIds,appPicker?.catalogRows)){
   errors.push({message:'Choose a verified '+definition.repositoryType+' package from your connected catalog.'});
  }
@@ -518,7 +520,7 @@ function updateOutput(){
  $('commit').textContent=project.parts[type]?'Save changes':'Add to deployment';
  $('commit').disabled=!!errors.length;
  $('commit').onclick=()=>{
-  if(BuilderComponents.validate(type,draftForCommit(),project.parts).length)return;
+  if(editorIssue||BuilderComponents.validate(type,draftForCommit(),project.parts).length)return;
   if(definition.imageCommand&&!BuilderComponents.imagePackage(type,state.repositoryIds,appPicker?.catalogRows))return;
   if(type==='registry')state.registry=state.registry.map(row=>{
    const target=BuilderCore.resolveRegistryTarget(row.path,row.view);

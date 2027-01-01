@@ -3,8 +3,7 @@
 .builder-dialog .osdw-select select{min-width:0;flex:1 1 170px;width:0;margin:0;text-overflow:ellipsis}
 .builder-dialog .osdw-select .osdw-find{width:40px;height:40px;flex:none}
 .builder-dialog .osdw-search{margin:6px 0 12px}
-.builder-dialog .osdw-search[hidden],.builder-dialog #ws-value[hidden],.builder-dialog #ws-sourceArea[hidden],
-.builder-dialog #ws-rangeArea[hidden],.builder-dialog #ws-countArea[hidden]{display:none}
+.builder-dialog .osdw-search[hidden]{display:none}
 .builder-dialog .osdw-matches{overflow:auto;max-height:200px;margin-top:6px;font-weight:400}
 .builder-dialog .osdw-matches button{display:block;width:100%;padding:8px;text-align:left;font:inherit;color:var(--ink);background:transparent;border:0;border-bottom:1px solid var(--edge);overflow-wrap:anywhere;cursor:pointer}
 .builder-dialog .osdw-matches button:disabled{cursor:default;opacity:.6}
@@ -13,4 +12,108 @@
 .builder-dialog .osdw-pair summary{cursor:pointer;font-weight:600;color:var(--green);padding:6px 0}
 .builder-dialog .osdw-pair span{margin-left:8px}
 .builder-dialog .osdw-select .component-row-actions{gap:4px;margin-left:auto}
-.builder-dialog #ws-countArea{max-width:180px}
+
+/* Computer name. The controls follow the order of the generated name. */
+.builder-dialog #component-description:has(+ #component-form .osdw-name){display:none}
+.osdw-name{container:computer-name / inline-size;font-size:var(--type-label);line-height:1.45}
+.osdw-name fieldset{margin:0;padding:0;border:0;min-width:0}
+.osdw-name legend,.osdw-name .ws-label{display:block;font-weight:650;letter-spacing:-.01em;padding:0;margin:0 0 7px}
+.osdw-name legend{margin-bottom:9px}
+.osdw-name .ws-tabs{display:grid;grid-template-columns:1.3fr 1.15fr .87fr;gap:4px;padding:4px;border:1px solid var(--edge);background:var(--wash);border-radius:10px}
+.osdw-name .ws-tabs label{position:relative;min-width:0}
+.osdw-name .ws-tabs input{position:absolute;width:1px;height:1px;margin:0;opacity:0}
+.osdw-name .ws-tabs span{display:flex;align-items:center;justify-content:center;text-align:center;border-radius:7px;cursor:pointer;padding:10px 5px;height:100%;font-weight:600;letter-spacing:-.015em;color:var(--soft)}
+.osdw-name .ws-tabs span:hover{background:var(--builder-selection)}
+.osdw-name .ws-tabs input:checked+span{background:var(--accent);color:var(--paper)}
+.osdw-name .ws-tabs input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+@media(forced-colors:active){
+  .osdw-name .ws-tabs input:checked+span{box-shadow:none;border:2px solid Highlight;text-decoration:underline}
+}
+.osdw-name .ws-rows{display:grid;gap:17px;margin-top:20px}
+.osdw-name .ws-composition{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.1fr) minmax(0,1fr);align-items:end;gap:7px 14px}
+.osdw-name .ws-label small{font-size:.75rem;font-weight:400;color:var(--soft)}
+.builder-dialog .osdw-name p{color:var(--soft);font-size:var(--type-caption);margin:0}
+.osdw-name .ws-patternhint{grid-column:1/-1}
+.osdw-name .ws-patternhint code{font-weight:600;color:var(--ink)}
+.osdw-name label{min-width:0}
+.builder-dialog .osdw-name :is(input[type=text],select){display:block;width:100%;height:44px;margin:0;font-size:var(--type-compact);font-weight:500;line-height:1.45;border-radius:8px}
+.osdw-name input[type=text]{text-transform:uppercase}
+.osdw-name :is(#ws-prefix,#ws-suffix){font-family:var(--type-mono);font-size:1rem;letter-spacing:.03em}
+.osdw-name input::placeholder{font-family:var(--type-sans);font-weight:400;letter-spacing:normal;color:var(--soft);text-transform:none}
+.osdw-name .ws-settings{display:flex;align-items:flex-end;gap:14px;min-width:0;flex-wrap:wrap}
+.osdw-name #ws-selectpart{flex:1 1 11rem}
+.osdw-name .ws-quantity{flex:0 0 8.25rem;min-width:0}
+.osdw-name .ws-quantity.ws-short{flex-basis:6.25rem}
+.osdw-name .ws-quantity .ws-label{display:flex;align-items:center;gap:3px}
+.osdw-name .ws-label .field-help-toggle{margin-block:-4px}
+.osdw-name .field-help-copy{font-weight:400}
+.osdw-name .ws-stepper{display:grid;grid-template-columns:37px minmax(0,1fr) 37px;height:44px;border:1px solid var(--edge);border-radius:8px;overflow:hidden;background:var(--paper)}
+.osdw-name .ws-short .ws-stepper{grid-template-columns:28px minmax(0,1fr) 28px}
+.osdw-name .ws-stepper button{font-size:1.3rem;font-weight:400;line-height:1;padding:0;border:0;color:var(--accent);background:var(--wash)}
+.osdw-name .ws-stepper button:first-child{border-right:1px solid var(--edge)}
+.osdw-name .ws-stepper button:last-child{border-left:1px solid var(--edge)}
+.osdw-name .ws-stepper button:enabled:hover{background:var(--builder-selection)}
+.osdw-name .ws-stepper button:focus-visible{outline-offset:-3px}
+.osdw-name .ws-stepper input[type=number]{appearance:textfield;min-width:0;width:100%;margin:0;padding:0 1px;border:0;border-radius:0;text-align:center;color:var(--ink);background:var(--paper);font-weight:400;font-variant-numeric:tabular-nums}
+.osdw-name input::-webkit-inner-spin-button,.osdw-name input::-webkit-outer-spin-button{appearance:none;margin:0}
+.osdw-name .ws-stepper:has([aria-invalid=true]),.osdw-name input[aria-invalid=true]{border-color:light-dark(#a52a2a,#ffad9e)}
+.osdw-name #ws-joinrow{display:flex;align-items:center;gap:8px;cursor:pointer;width:fit-content;margin-top:-3px;font-size:var(--type-caption)}
+.osdw-name #ws-join{flex:none;accent-color:var(--accent);width:16px;height:16px;margin:0}
+.osdw-name #ws-settingsNote{align-self:center;flex:1 1 9.5rem;max-width:19.5rem;padding-top:26px}
+.osdw-name #ws-settingsNote:empty{display:none}
+.osdw-name #ws-autotext{margin-top:-7px}
+.osdw-name #ws-ask{background:var(--wash);padding:15px 17px;border-radius:9px;margin-top:20px;font-size:var(--type-label);color:var(--ink)}
+.osdw-name .ws-panel{padding:17px 19px 15px;margin-top:22px;border-radius:11px;background:color-mix(in srgb,var(--builder-selection) 50%,var(--paper));border:1px solid var(--builder-border);color:var(--soft);font-size:var(--type-caption)}
+.osdw-name .ws-between{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap}
+.osdw-name .ws-caption{font-weight:650;color:var(--accent)}
+.osdw-name #ws-meter{font-variant-numeric:tabular-nums;white-space:nowrap}
+.osdw-name #ws-result{display:block;color:color-mix(in srgb,var(--accent) 60%,var(--ink));font:700 1.8125rem/1.22 var(--type-mono);overflow-wrap:anywhere;letter-spacing:.015em;margin-top:4px}
+.osdw-name .ws-sep{margin:14px 0 11px;background:var(--edge);height:1px}
+.osdw-name .ws-detail{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;min-height:26px}
+.osdw-name .ws-detail>span{width:9.75rem}
+.osdw-name #ws-templateRow{margin-top:5px}
+.osdw-name .ws-detail code{overflow-wrap:anywhere;min-width:0;color:var(--ink);font:var(--type-label)/1.45 var(--type-mono)}
+.osdw-name #ws-readserial{letter-spacing:.03em;color:var(--soft)}
+.osdw-name mark{padding:2px 1px;border-radius:3px;font-weight:700;background:light-dark(#c1e8d6,#244e44);color:light-dark(#0b533c,#a4f3d9)}
+.osdw-name .ws-icon{display:inline-flex;align-items:center;justify-content:center;padding:3px 6px;border:0;border-radius:5px;background:transparent;color:var(--accent);font-size:var(--type-caption);font-weight:650;min-height:28px}
+.osdw-name .ws-icon:hover{background:var(--builder-selection)}
+.osdw-name .ws-icon svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.osdw-name #ws-edit{margin-left:-7px}
+.osdw-name #ws-again{margin-left:auto}
+.osdw-name #ws-sample-edit{align-items:flex-end}
+.osdw-name #ws-sample-edit label{flex:1}
+.osdw-name #ws-done{min-height:44px}
+@container computer-name (max-width:37rem){
+  .osdw-name .ws-tabs span{font-size:var(--type-caption);padding:8px 4px}
+  .osdw-name .ws-rows{margin-top:16px;gap:12px}
+  .osdw-name .ws-settings,.osdw-name .ws-composition{column-gap:10px}
+  .osdw-name .ws-range.ws-both #ws-selectpart{flex-basis:100%}
+  .osdw-name .ws-panel{margin-top:18px;padding:14px}
+  .osdw-name .ws-detail{gap:4px 9px}
+  .osdw-name .ws-detail>span{width:auto}
+  .osdw-name #ws-result{font-size:1.5rem}
+  .osdw-name #ws-source{font-size:var(--type-label)}
+}
+@container computer-name (max-width:33rem){
+  .osdw-name .ws-composition{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:11px}
+  .osdw-name #ws-sourceWrap{grid-row:1;grid-column:1/-1}
+  .osdw-name .ws-settings #ws-selectpart{flex-basis:100%}
+  .osdw-name .ws-stepper{grid-template-columns:32px minmax(0,1fr) 32px}
+  .osdw-name .ws-quantity.ws-short{flex-basis:5.75rem}
+  .osdw-name .ws-detail>span{flex-basis:100%}
+  .osdw-name #ws-templateRow{margin-top:10px}
+  .osdw-name #ws-again{margin-left:0}
+  .osdw-name #ws-settingsNote{flex-basis:7rem}
+}
+@container computer-name (max-width:21rem){
+  .osdw-name .ws-tabs span{font-size:.75rem}
+  .osdw-name .ws-label{font-size:var(--type-caption)}
+  .osdw-name .ws-settings{gap:8px}
+  .osdw-name #ws-countLabel{flex-basis:6.75rem}
+  .osdw-name .ws-quantity.ws-short{flex-basis:5rem}
+  .osdw-name .ws-short .ws-stepper{grid-template-columns:23px minmax(0,1fr) 23px}
+  .osdw-name .ws-panel{padding:11px}
+  .osdw-name .ws-panel,.osdw-name .ws-patternhint{font-size:.75rem}
+  .osdw-name .ws-detail code{font-size:var(--type-caption)}
+  .osdw-name #ws-result{font-size:1.375rem}
+}

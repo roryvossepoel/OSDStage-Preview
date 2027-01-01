@@ -119,10 +119,10 @@ function parseRule(text){
     }
     if(bits.length===3){mode=bits[1].toLowerCase();n=Number(bits[2])}
     if(space<1)throw Error('Leave at least one of the 15 positions for the serial number.');
-    if(n>space)throw Error('Only '+space+' positions remain. Shorten the selection or use %SERIAL% for automatic fitting.');
+    if(n>space)throw Error('Only '+space+' positions remain. Shorten the selection or choose Auto-fit.');
  }else{
     if(space<0)throw Error('The name exceeds 15 characters. Shorten the fixed text or request fewer digits.');
-    if(!/[^0-9]/.test(literal))throw Error('A name cannot contain only digits. Add a prefix such as LT-.');
+    if(!/[^0-9]/.test(literal))throw Error('A name cannot contain only digits. Add a prefix such as PC-.');
  }
  return {rule,serial,random,count,space,mode,start,end,n}
 }
@@ -308,91 +308,223 @@ const regional={
  }
 };
 
-const computerDefaults={computerName:'LT-%SERIAL%',prompt:false};
+const computerDefaults={computerName:'PC-%SERIAL:LAST:6%',prompt:false};
 function validateName(s){
  if(!strictShape(s,computerDefaults))return ['Invalid computer name settings.'];
  if(s.prompt)return s.computerName?['Choose either a computer name or the WinPE prompt.']:[];
  if(!s.computerName)return ['Enter a name or template, or ask in WinPE.'];
  try{parseRule(s.computerName);return []}catch(e){return [e.message]}
 }
-function nameForm(s){
- const input=(id,value,max)=>'<input type="text" autocomplete="off" spellcheck="false" id="ws-'+id+'" maxlength="'+max+'" value="'+esc(value)+'">';
- const list=(id,label,items,value,help)=>field('ws-'+id,label,select('ws-'+id,items,value),help);
- const count=Array.from({length:15},(_,i)=>[String(i+1),String(i+1)]);
- const range=(id,label,value)=>field('ws-'+id,label,'<input type="number" id="ws-'+id+'" min="1" max="999" step="1" value="'+value+'">');
- const source=list('source','Name source',[['name','Name or template'],['prompt','Ask in WinPE']],s.prompt?'prompt':'name',
-   'Ask in WinPE requires an operator to enter a valid name during staging. '+outside);
- return source+'<div id="ws-value">'+
-   field('ws-name','Computer name',input('name',s.computerName||computerDefaults.computerName,80),
-   'Use 1–15 letters, digits or internal hyphens in the final name. Names cannot be entirely numeric. A fixed name is for one device only. Templates can also produce duplicate names.')+
-   '<div class="fields">'+list('piece','Serial number',[['off','Do not use'],['auto','Auto-fit, keep last'],['first','First characters'],['last','Last characters'],['range','Position range']],'auto',
-   'Use %SERIAL% to keep the last characters that fit. Use %SERIAL:FIRST:6%, %SERIAL:LAST:6% or %SERIAL:3-8% for exact positions. The first position is 1.')+
-   list('numbers','Random digits',[['0','Off'],...count],'0','%RAND:4% adds four digits, including possible leading zeros. The preview uses sample values.')+'</div>'+
-   '<div id="ws-countArea">'+list('take','Characters',count,'6')+'</div>'+
-   '<div id="ws-rangeArea"><div class="fields">'+range('from','First position',3)+range('to','Last position',8)+'</div></div>'+
-   '<div id="ws-sourceArea">'+field('ws-sample','Example serial number',input('sample',exampleSerial,999),
-   'Used only for this example. The serial number entered here is never saved or included in PowerShell.')+'</div>'+
-   '<output class="osdw-example" id="ws-result" aria-live="polite"></output></div>';
+function nameForm(){
+ const method=(key,label)=>`<label><input id="ws-${key}Mode" name="ws-method" type="radio" value="${key}"><span>${label}</span></label>`;
+ const text=(id,example='',max=80)=>`<input type="text" id="ws-${id}" placeholder="${example}" maxlength="${max}" autocomplete="off" spellcheck="false">`;
+ function quantity(id,label,value,max=15){
+   const help=id==='digits'?FoundationHelp.control(label,'ws-digits','Random digits do not guarantee a unique computer name.'):'';
+   const step=(delta,action,symbol)=>`<button type="button" aria-controls="ws-${id}" aria-label="${action} ${label.toLowerCase()}" data-step="${delta}">${symbol}</button>`;
+   return `<div class="ws-quantity${max>15?' ws-short':''}" id="ws-${id}Label">
+     <div class="ws-label component-help-field"><label for="ws-${id}">${label}</label>${help}</div>
+     <div class="ws-stepper">${step(-1,'Decrease','−')}<input type="number" id="ws-${id}" inputmode="numeric" min="1" max="${max}" step="1" value="${value}">${step(1,'Increase','+')}</div>
+   </div>`;
+ }
+ return `<div class="osdw-name">
+   <fieldset><legend>Naming method</legend>
+     <div class="ws-tabs">${method('generate','Generate computer name')}${method('fixed','Fixed computer name')}${method('prompt','Ask in WinPE')}</div>
+   </fieldset>
+   <div id="ws-generate" class="ws-rows">
+     <div class="ws-composition">
+       <label><span class="ws-label">Prefix <small>(optional)</small></span>${text('prefix','PC-')}</label>
+       <label id="ws-sourceWrap"><span class="ws-label">Generate from</span>
+         ${select('ws-source',[['serial','Serial number'],['random','Random digits'],['both','Serial number + random digits']],'serial')}
+       </label>
+       <label><span class="ws-label">Suffix <small>(optional)</small></span>${text('suffix','-LAB')}</label>
+       <p class="ws-patternhint">Type any hyphens directly in the prefix or suffix, for example <code>PC-</code> and <code>-LAB</code>.</p>
+     </div>
+     <div class="ws-settings" id="ws-partials">
+       <label id="ws-selectpart"><span class="ws-label">Serial number</span>
+         ${select('ws-part',[['auto','Auto-fit (keep last)'],['first','First characters'],['last','Last characters'],['range','Position range']],'last')}
+       </label>
+       ${quantity('count','Characters',6)}${quantity('from','From',3,999)}${quantity('to','To',8,999)}${quantity('digits','Random digits',4)}
+       <p id="ws-settingsNote">Each device gets a number of this length. Leading zeros count.</p>
+     </div>
+     <p id="ws-autotext"></p>
+     <label id="ws-joinrow"><input type="checkbox" id="ws-join" checked>Use a hyphen between the serial number and random digits</label>
+   </div>
+   <div id="ws-existing" class="ws-rows" hidden>
+     <label><span class="ws-label">Existing template</span>${text('custom')}</label>
+     <p>This template uses a custom token order or separator. <button class="ws-icon" id="ws-replace" type="button">Replace with generated name</button></p>
+   </div>
+   <div id="ws-fixedRow" class="ws-rows" hidden>
+     <label><span class="ws-label">Computer name</span>${text('fixed','PC-RECEPTION')}</label>
+     <p>Every device will receive this exact name. Use it for one device only.</p>
+   </div>
+   <p class="ws-help" id="ws-ask" hidden>Enter a computer name for each device during staging in Windows PE. An operator must be present. ${outside}</p>
+   <div id="ws-panel" class="ws-panel" aria-live="polite">
+     <div class="ws-between"><span class="ws-caption" id="ws-title">Example computer name</span><span id="ws-meter"></span></div>
+     <output id="ws-result"></output>
+     <div id="ws-more">
+       <div class="ws-sep"></div>
+       <div class="ws-detail" id="ws-serialrow"><span>Example serial number</span><code id="ws-readserial"></code>
+         <button class="ws-icon" id="ws-edit" type="button" aria-label="Edit example serial number" title="Edit example serial number">
+           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l4 4M4 20l5-1L21 7a2.8 2.8 0 0 0-4-4L5 15z"/></svg>
+         </button>
+       </div>
+       <div id="ws-sample-edit" class="ws-between" hidden><label><span class="ws-label">Example serial number (preview only)</span>${text('sample','',999)}</label><button class="ws-icon" type="button" id="ws-done">Done</button></div>
+       <div class="ws-detail" id="ws-templateRow"><span>Generated template</span><code id="ws-template"></code><button id="ws-again" class="ws-icon" type="button">New example</button></div>
+     </div>
+   </div>
+ </div>`;
 }
 function mountName(root,s,render,updateOutput){
  const $=id=>root.querySelector('#ws-'+id);
- const exampleDigits=digits(15);
- function adaptForm(){
- let parsed;
- try{parsed=parseRule($('name').value)}catch{
-  const s=$('name').value.match(/%SERIAL(?:[^%]*)%/i)?.[0]||'';
-  const r=$('name').value.match(/%RAND:(?:[1-9]|1[0-5])%/i)?.[0]||'';
-  try{parsed=parseRule('X'+s);parsed.count=r?Number(r.slice(6,-1)):0}catch{return}
+ const show=(id,visible)=>$(id).hidden=!visible;
+ const set=(id,value)=>$(id).textContent=value;
+ const initial=s.computerName;
+ const saved=parseRule(initial||computerDefaults.computerName);
+ const generated=!!(saved.serial||saved.random);
+ const first=saved.serial||saved.random;
+ const last=saved.random||saved.serial;
+ const start=saved.rule.indexOf(first),end=saved.rule.indexOf(last)+last.length;
+ // Some existing projects put RAND first or include literal text between tokens.
+ // Keep those templates editable without silently reordering or dropping text.
+ const between=saved.rule.slice(start+saved.serial.length,end-saved.random.length);
+ const customOrder=saved.serial&&saved.random&&(end<=start||!['','-'].includes(between));
+ let custom=!!customOrder||(generated&&saved.rule.includes('--'));
+ let editing=false,exampleDigits=digits(15);
+ $(s.prompt?'promptMode':generated?'generateMode':'fixedMode').checked=true;
+ $('sample').value=exampleSerial;
+ $('fixed').value=generated?'':initial;
+ $('custom').value=initial;
+ $('prefix').value='PC-';
+ if(generated&&!custom){
+   $('prefix').value=saved.rule.slice(0,start);
+   $('suffix').value=saved.rule.slice(end);
+   $('source').value=saved.serial?(saved.random?'both':'serial'):'random';
+   if(saved.serial)$('part').value=saved.mode;
+   if(saved.mode==='range'){
+     $('from').value=saved.start;
+     $('to').value=saved.end;
+   }else if(saved.n)$('count').value=saved.n;
+   if(saved.random)$('digits').value=saved.count;
+   if(saved.serial&&saved.random)$('join').checked=between==='-';
  }
- $('piece').value=parsed.mode;
- $('numbers').value=String(parsed.count);
- $('take').value=String(['first','last'].includes(parsed.mode)?parsed.n:6);
- if(parsed.mode==='range'){$('from').value=parsed.start;$('to').value=parsed.end}
- showRuleControls();
-}
-function showRuleControls(){
- const m=$('piece').value;
- $('rangeArea').hidden=m!=='range';$('countArea').hidden=m!=='first'&&m!=='last';
- $('sourceArea').hidden=m==='off';
+ function requireField(condition,id,message){
+   if(condition)return;
+   $(id).setAttribute('aria-invalid','true');
+   throw Error(message);
  }
-function rebuildRule(){
- let rule=$('name').value;
- const mode=$('piece').value, nr=Number($('numbers').value);
- const ser=mode==='auto'?'%SERIAL%':mode==='range'?'%SERIAL:'+$('from').value+'-'+$('to').value+'%':mode==='off'?'':'%SERIAL:'+mode.toUpperCase()+':'+$('take').value+'%';
- const ran=nr?'%RAND:'+nr+'%':'';
- const S=/%SERIAL[^%]*%/i,R=/%RAND[^%]*%/i;
- if(!ser&&!ran&&/%(?:SERIAL|RAND)[^%]*%$/i.test(rule))rule=rule.replace(/-?%(?:SERIAL|RAND)[^%]*%$/i,'');
- if(!ser&&R.test(rule))rule=rule.replace(/%SERIAL[^%]*%-(?=%RAND)/i,'').replace(/(%RAND[^%]*%)-%SERIAL[^%]*%/i,'$1');
- if(!ran&&S.test(rule))rule=rule.replace(/%RAND[^%]*%-(?=%SERIAL)/i,'').replace(/(%SERIAL[^%]*%)-%RAND[^%]*%/i,'$1');
- if(S.test(rule))rule=rule.replace(S,ser);
- else if(ser)rule=R.test(rule)?rule.replace(R,m=>ser+'-'+m):rule+(rule&&!rule.endsWith('-')?'-':'')+ser;
- if(R.test(rule))rule=rule.replace(R,ran);
- else if(ran)rule+=(rule&&!rule.endsWith('-')?'-':'')+ran;
- $('name').value=rule;showRuleControls();refresh()
-}
- function refresh(){
-   const asked=$('source').value==='prompt';
-   $('value').hidden=asked;
-   s.prompt=asked;s.computerName=asked?'':$('name').value.replace(/%[^%]+%/g,m=>m.toUpperCase());
-   const invalid=validateName(s).length>0;
-   $('name').setAttribute('aria-invalid',String(invalid));
-   $('result').textContent='';
-   if(!invalid&&!asked){
-     try{
-       const r=nameResult(s.computerName,$('sample').value,exampleDigits);
-       const example=r.serial||r.random?'Example':'Name';
-       $('result').textContent=example+' · '+r.name+' · '+r.name.length+' / 15'+
-         (r.serial?' · '+r.space+' positions available for the serial number':!r.random?' · Single device only':'');
-     }catch(err){$('result').textContent='Example · '+err.message}
+ function number(id,label){
+   const el=$(id),n=el.valueAsNumber;
+   requireField(Number.isInteger(n)&&n>=1&&n<=Number(el.max),id,label+' must be a whole number from 1 to '+el.max+'.');
+   return n;
+ }
+ function compose(serial,random,part){
+   for(const id of ['prefix','suffix']){
+     const value=$(id).value;
+     requireField(!/[^a-zA-Z0-9-]/.test(value),id,'Use letters, digits or hyphens in the '+id+'.');
+     requireField(!value.includes('--'),id,'Remove the double hyphen in the '+id+'.');
    }
-   updateOutput()
+   const prefix=$('prefix').value,suffix=$('suffix').value;
+   requireField(!prefix.startsWith('-'),'prefix','A computer name cannot start with a hyphen.');
+   requireField(!suffix.endsWith('-'),'suffix','A computer name cannot end with a hyphen.');
+   requireField(serial||/[a-zA-Z]/.test(prefix+suffix),'prefix','Add a prefix or suffix with a letter when using only random digits.');
+   let token='';
+   if(serial){
+     if(part==='auto')token='%SERIAL%';
+     else if(part==='range'){
+       const from=number('from','First position'),to=number('to','Last position');
+       requireField(to>=from,'to','The end position must be at least '+from+'. Positions start at 1.');
+       token='%SERIAL:'+from+'-'+to+'%';
+     }else token='%SERIAL:'+part.toUpperCase()+':'+number('count','Characters')+'%';
+   }
+   if(serial&&random&&$('join').checked)token+='-';
+   if(random)token+='%RAND:'+number('digits','Random digits')+'%';
+   return (prefix+token+suffix).toUpperCase();
  }
- $('source').onchange=refresh;
- $('name').oninput=()=>{adaptForm();refresh()};
- for(const id of ['piece','take','numbers'])$(id).onchange=rebuildRule;
- for(const id of ['from','to'])$(id).oninput=rebuildRule;
- $('sample').oninput=refresh;
- adaptForm();refresh();
+ function refresh(){
+   const gen=$('generateMode').checked,fixed=$('fixedMode').checked;
+   const source=$('source').value,part=$('part').value;
+   let serial=gen&&source!=='random',random=gen&&source!=='serial';
+   show('generate',gen&&!custom);show('existing',gen&&custom);
+   show('fixedRow',fixed);show('ask',!gen&&!fixed);
+   show('selectpart',serial);show('digitsLabel',random);
+   show('countLabel',serial&&['first','last'].includes(part));
+   show('fromLabel',serial&&part==='range');show('toLabel',serial&&part==='range');
+   $('partials').classList.toggle('ws-range',serial&&part==='range');
+   $('partials').classList.toggle('ws-both',serial&&random);
+   show('settingsNote',random&&!serial);show('joinrow',serial&&random);
+   show('autotext',false);
+   for(const el of root.querySelectorAll('[aria-invalid]'))el.removeAttribute('aria-invalid');
+   for(const button of root.querySelectorAll('[data-step]')){
+     const el=root.querySelector('#'+button.getAttribute('aria-controls'));
+     button.disabled=el.value!==''&&(button.dataset.step==='1'?el.valueAsNumber>=Number(el.max):el.valueAsNumber<=1);
+   }
+   s.prompt=!gen&&!fixed;
+   s.computerName='';
+   show('panel',false);show('more',gen);
+   set('title',fixed?'Fixed computer name':'Example computer name');
+   set('result','');set('meter','');set('template','');set('readserial','');
+   let issue='';
+   if(!s.prompt)try{
+     let rule;
+     if(fixed){
+       const fixedName=$('fixed').value,fixedError=invalidName(fixedName);
+       requireField(!fixedError,'fixed',fixedError);
+       rule=fixedName.toUpperCase();
+     }else rule=custom?$('custom').value:compose(serial,random,part);
+     // Keep the original casing of a saved project until its rule changes.
+     s.computerName=rule.toUpperCase()===initial.toUpperCase()?initial:rule;
+     const parsed=parseRule(s.computerName);
+     serial=!!parsed.serial;random=!!parsed.random;
+     if(!custom&&parsed.mode==='auto'){
+       set('autotext','Keep the last '+parsed.space+' '+(parsed.space===1?'character':'characters')+', or the full serial number if it fits.');
+       show('autotext',true);
+     }
+     let result;
+     try{result=nameResult(s.computerName,$('sample').value,exampleDigits)}
+     catch(e){
+       if(serial){
+         editing=true;
+         $('sample').setAttribute('aria-invalid','true');
+         show('panel',true);
+         set('result','—');
+         set('template',s.computerName);
+       }
+       throw e;
+     }
+     show('panel',true);
+     set('result',result.name);
+     set('meter',result.name.length+' / 15 characters');
+     set('template',s.computerName);
+     if(serial){
+       const mark=document.createElement('mark');
+       mark.textContent=result.part;
+       $('readserial').replaceChildren(result.clean.slice(0,result.offset),mark,result.clean.slice(result.offset+result.part.length));
+     }
+   }catch(e){
+     issue=e.message;
+     if(editing&&serial)show('panel',true);
+   }
+   show('serialrow',serial&&!editing);show('sample-edit',serial&&editing);
+   show('again',random);
+   updateOutput(issue);
+ }
+ const form=root.querySelector('.osdw-name');
+ form.addEventListener('input',refresh);
+ form.addEventListener('change',refresh);
+ for(const button of form.querySelectorAll('[data-step]')){
+   button.onclick=()=>{
+     const el=root.querySelector('#'+button.getAttribute('aria-controls'));
+     const next=Number.isInteger(el.valueAsNumber)?el.valueAsNumber+Number(button.dataset.step):1;
+     el.value=String(Math.max(1,Math.min(Number(el.max),next)));
+     el.dispatchEvent(new Event('input',{bubbles:true}));
+   };
+ }
+ $('replace').onclick=()=>{custom=false;editing=false;refresh();$('prefix').focus()};
+ $('edit').onclick=()=>{editing=true;refresh();$('sample').focus();$('sample').select()};
+ $('done').onclick=()=>{editing=false;refresh();$(editing?'sample':'edit').focus()};
+ $('sample').onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();$('done').click()}};
+ $('again').onclick=()=>{exampleDigits=digits(15);refresh()};
+ refresh();
 }
 const computername={
  title:'Computer name',builderId:'ComputerName',icon:'computername',description:'Set a name, use a serial number or random digits, or ask in WinPE.',

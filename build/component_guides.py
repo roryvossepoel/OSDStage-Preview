@@ -43,19 +43,24 @@ PREVIEW_GUIDES = {
         location is Belgium and the format is US English."""),
     'computer-name': PreviewGuide(
         'Add-OSDStageComputerName',
-        """<p>Select <strong>Ask in WinPE</strong> for an operator prompt, or enter a name or
-        template. The final name may contain up to 15 letters, digits and internal hyphens.
-        A name made up entirely of digits is invalid.</p>
+        """<p>Choose <strong>Generate computer name</strong> to build a name from a serial number,
+        random digits or both. The prefix starts as <code>PC-</code>. Leave the suffix empty or add text such as
+        <code>-LAB</code>. Include any hyphens in the prefix and suffix.
+        When combining both sources, choose whether to put a hyphen between them. The example
+        highlights the selected serial characters and shows the final length.</p>
+        <p>Use <strong>Fixed computer name</strong> for a single device or <strong>Ask in WinPE</strong>
+        for an operator prompt. The final name may contain up to 15 letters, digits and internal
+        hyphens. A name made up entirely of digits is invalid.</p>
         <ul><li><code>%SERIAL%</code> keeps the last characters that fit after reserving the
         fixed text and random digits.</li>
         <li><code>%SERIAL:FIRST:6%</code> and <code>%SERIAL:LAST:6%</code> select six characters.
         <code>%SERIAL:3-8%</code> takes positions 3 through 8 in the cleaned serial number.</li>
         <li><code>%RAND:4%</code> adds four digits. A template can include one serial token and
-        one random token. Random digits do not guarantee a unique name.</li></ul>
+        one random token. Random digits do not guarantee a unique computer name.</li></ul>
         <p>Use this option on devices outside Windows Autopilot and device preparation.</p>""",
-        "Add-OSDStageComputerName -ComputerName 'LT-%SERIAL:LAST:6%'",
+        "Add-OSDStageComputerName -ComputerName 'PC-%SERIAL:LAST:6%'",
         """Try <code>DEMO004193HH</code> as the example serial. The result should be
-        <code>LT-4193HH</code>. Check the actual name in Settings after setup and a restart.
+        <code>PC-4193HH</code>. Check the actual name in Settings after setup and a restart.
         The example serial is only used in the editor."""),
     'oobe': PreviewGuide(
         'Add-OSDStageOOBE',
