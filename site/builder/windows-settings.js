@@ -62,21 +62,45 @@ function previewTip(tag){
  return (catalog.imes[tip]||'Windows input method')+' · '+tag;
 }
 const fold=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-function option(id,text,selected,disabled=false,extra=''){
- return '<option value="'+esc(id)+'"'+(selected?' selected':'')+(disabled?' disabled':'')+(extra?' data-find="'+esc(extra)+'"':'')+'>'+esc(text)+'</option>'
+function option(id,text,selected){
+ return '<option value="'+esc(id)+'"'+(selected?' selected':'')+'>'+esc(text)+'</option>'
 }
-function options(k,v,allow=true){
- let html=allow?option('','Not configured',!v):'';
- const list=k==='Lang'?langCodes:k==='Klid'?klids:sets[k];
- const rows=Object.entries(list);
- if(k==='InputLocale'&&validPair(v)&&!Object.hasOwn(list,v))rows.unshift([v,pairName(v)]);
- for(const [id,label] of rows){
-   const code=secondaryLabel(k,id);
-   const more=k==='InputLocale'?catalog.languages[id.slice(0,4)].label:k==='Lang'?nlNames[catalog.languages[id].tag]:nlNames[id];
-   html+=option(id,label+' · '+code,v===id,false,more||'')
+// Keep search text and display labels separate from the values saved in a project.
+const choiceCache=new Map();
+function regionalChoices(kind){
+ if(choiceCache.has(kind))return choiceCache.get(kind);
+ const items=[];
+ function add(value,title,detail,extra='',unavailable=false){
+   let utc='';
+   if(kind==='TimeZone'){
+     const end=title.indexOf(')');
+     utc=title.slice(1,end);
+     if(utc==='UTC')utc='UTC+00:00';
+     title=title.slice(end+2);
+   }
+   const search=fold([title,detail,utc,extra].join(' '));
+   items.push({value,title,detail,utc,search,unavailable});
  }
- if(supplemental[k])html+='<optgroup label="Reference only · unavailable for this stage">'+supplemental[k].map(([key,title])=>option(key,title,false,true,nlNames[key])).join('')+'</optgroup>';
- return html
+ const list=kind==='Lang'?langCodes:kind==='Klid'?klids:sets[kind];
+ for(const [id,label] of Object.entries(list)){
+   const lang=kind==='InputLocale'?catalog.languages[id.slice(0,4)]:kind==='Lang'?catalog.languages[id]:null;
+   const alias=lang?lang.label+' '+(nlNames[lang.tag]||''):nlNames[id];
+   add(id,label,secondaryLabel(kind,id),alias);
+ }
+ for(const [key,text] of supplemental[kind]||[]){
+   const [title,...detail]=text.split(' · ');
+   add(key,title,detail.join(' · '),nlNames[key],true);
+ }
+ choiceCache.set(kind,items);
+ return items
+}
+function matchRegional(rows,kind,query){
+ const typed=fold(query.trim()).replace(/−/g,'-').replace(/\s+/g,' ');
+ if(!typed)return rows;
+ const offset=kind==='TimeZone'&&typed.match(/^(?:utc\s*)?([+-])\s*(\d{1,2})(?::?(\d{2}))?$/);
+ const term=offset?'utc'+offset[1]+offset[2].padStart(2,'0')+':'+(offset[3]||'00'):typed;
+ const exact=row=>fold(row.value)===typed||(kind==='CountryOrRegion'&&geoByCode[row.value]?.toString()===typed);
+ return rows.filter(row=>row.search.includes(term)||exact(row)).sort((a,b)=>Number(exact(b))-Number(exact(a)));
 }
 function invalidName(s){
  if(typeof s!=='string'||!s.length)return 'Enter a computer name or cancel this change.';
@@ -150,13 +174,29 @@ const autoHelp='For Windows Autopilot and device preparation, configure only the
 const outside='Use this setting only for deployments without Windows Autopilot or device preparation.';
 const keys={timeZone:'TimeZone',countryOrRegion:'CountryOrRegion',regionalFormat:'RegionalFormat',systemLocale:'SystemLocale',displayLanguage:'DisplayLanguage',inputLocale:'InputLocale'};
 const labels={TimeZone:'Time zone',CountryOrRegion:'Country or region',RegionalFormat:'Regional format',SystemLocale:'System locale',DisplayLanguage:'Display language',InputLocale:'Keyboard layout',Lang:'Input language',Klid:'Keyboard layout'};
+const explanations={
+ TimeZone:'Sets the local clock and daylight saving rules. You can set just the time zone.',
+ CountryOrRegion:'Sets the home location Windows uses for local content and services.',
+ RegionalFormat:'Controls how Windows shows dates, times, numbers and currency.',
+ SystemLocale:'Helps older programs that do not support Unicode display text correctly.',
+ DisplayLanguage:'Sets the language of Windows menus and dialogs. The language pack must be in the image.',
+ InputLocale:'Controls which characters the keys type. The first layout is the default.',
+ Lang:'Choose the language Windows associates with this keyboard.',
+ Klid:'Choose the key layout to use with that input language.'
+};
 const help={
- TimeZone:'Choose a Windows time zone. UTC offsets exclude daylight saving time. '+autoHelp,
- CountryOrRegion:'Set the home location by country code. Windows uses its geographic ID. '+autoHelp,
- RegionalFormat:'Set the format for dates, currency and numbers independently of the display language. '+autoHelp,
- SystemLocale:'Set the language for non-Unicode programs. The code page must be available in the image. '+autoHelp,
- DisplayLanguage:'Select a language pack installed in the Windows image. AppX language packs are unavailable during staging. '+autoHelp,
- InputLocale:'The first layout is the default. Add up to 16 distinct input language and keyboard combinations. '+autoHelp
+ TimeZone:'Search for a city, UTC offset or Windows ID. Offsets show standard time. '+autoHelp,
+ CountryOrRegion:'For example, choose Belgium as the home location and Dutch for Windows menus. The country code maps to a Windows geographic ID (GeoID). '+autoHelp,
+ RegionalFormat:'For example, English (United States) shows a date as 12/31/2027. Dutch (Netherlands) shows 31-12-2027. The menu language stays the same. '+autoHelp,
+ SystemLocale:'Leave this unchanged unless a legacy app needs a specific code page. The Windows image must support that code page. '+autoHelp,
+ DisplayLanguage:'Choose a language already installed in the Windows image. This step does not install language packs. AppX languages are only available after sign-in. '+autoHelp,
+ InputLocale:'For example, pair Dutch with a US-International keyboard. Add up to 16 distinct combinations and move the preferred one to the top. '+autoHelp
+};
+const searchHints={
+ TimeZone:'Search by city, UTC offset or Windows ID',
+ CountryOrRegion:'Search by country, region, code or GeoID',
+ InputLocale:'Search by language, keyboard or code',
+ Klid:'Search by keyboard name or code'
 };
 function field(id,label,control,hint=''){
  return '<div class="field component-help-field"><div class="component-list-label"><label for="'+id+'">'+esc(label)+'</label>'+
@@ -191,41 +231,133 @@ function validateRegion(s){
  if(!Object.keys(keys).some(k=>s[k].length))errors.push('Choose at least one regional setting.');
  return errors;
 }
+const icon=path=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
 function dropdown(kind,value='',id='regional-'+kind,label=labels[kind],action='',allow=true){
- return field(id,label,'<div class="osdw-select"><select id="'+id+'">'+options(kind,value,allow)+'</select>'+
-   '<button type="button" class="component-move osdw-find" aria-label="Search '+esc(label)+'" title="Search by name or code" aria-expanded="false" aria-controls="'+id+'-search">'+
-   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>'+action+'</div>'+
-   '<div class="osdw-search" id="'+id+'-search" hidden><input type="text" aria-label="Filter '+esc(label)+'" autocomplete="off" placeholder="Search by name or code"><div class="osdw-matches"></div></div>',help[kind]);
+ const explain=kind==='InputLocale'&&id!=='regional-layout-0'&&label!==labels[kind]?'':explanations[kind];
+ const hint=searchHints[kind]||'Search by language or code';
+ const description=explain?'<div class="osdw-caption" id="'+id+'-hint">'+esc(explain)+'</div>':'';
+ const name=esc(label);
+ return field(id+'-input',label,description+`
+   <div class="osdw-select">
+     <div class="osdw-combo" data-kind="${kind}">
+       <input type="hidden" id="${id}" value="${esc(value)}" data-allow-empty="${allow}">
+       <div class="osdw-line">
+         ${icon('<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>')}
+         <input type="text" id="${id}-input" role="combobox" aria-controls="${id}-list" aria-expanded="false"
+           aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="${hint}"${explain?' aria-describedby="'+id+'-hint"':''}>
+         <button type="button" class="osdw-clear" aria-label="Clear search" tabindex="-1" hidden>${icon('<path d="M6 6l12 12M6 18 18 6"/>')}</button>
+         <button type="button" class="osdw-toggle" aria-label="Show options for ${name}" aria-controls="${id}-list" tabindex="-1">${icon('<path d="m6 9 6 6 6-6"/>')}</button>
+       </div>
+       <div class="osdw-menu" hidden>
+         <div role="listbox" aria-label="${name}" id="${id}-list"></div>
+         <div class="osdw-count" role="status"></div>
+       </div>
+     </div>${action}
+   </div>`,help[kind]);
 }
-function wireSearch(root){
- for(const button of root.querySelectorAll('.osdw-find')){
-   const sel=button.previousElementSibling,box=button.parentElement.nextElementSibling;
-   const input=box.firstElementChild,results=box.lastElementChild;
-   function hide(){
-     box.hidden=true;button.setAttribute('aria-expanded','false');results.replaceChildren();input.value='';
+function wireSearch(root,pairs){
+ const body=root.closest('.dialog-body');
+ for(const combo of root.querySelectorAll('.osdw-combo')){
+   const kind=combo.dataset.kind,stored=combo.querySelector('input[type=hidden]'),input=combo.querySelector('[role=combobox]');
+   const menu=combo.querySelector('.osdw-menu'),list=combo.querySelector('[role=listbox]'),status=combo.querySelector('.osdw-count');
+   const clear=combo.querySelector('.osdw-clear'),toggle=combo.querySelector('.osdw-toggle');
+   const rows=regionalChoices(kind).slice();
+   if(kind==='InputLocale'&&validPair(stored.value)&&!Object.hasOwn(standardPairs,stored.value)){
+     const id=stored.value,title=pairName(id);
+     rows.unshift({value:id,title,detail:id,search:fold(title+' '+id+' '+catalog.languages[id.slice(0,4)].label)});
    }
-   function show(){
-     const wanted=fold(input.value.trim());
-     const matches=Array.from(sel.options).filter(o=>o.value&&fold(o.text+' '+(o.dataset.find||'')).includes(wanted));
-     matches.sort((a,b)=>Number(fold(b.value)===wanted)-Number(fold(a.value)===wanted));
-     results.replaceChildren();
-     for(const o of matches){
-       const b=document.createElement('button');b.type='button';b.textContent=o.text;b.disabled=o.disabled;
-       b.onclick=()=>{sel.value=o.value;hide();sel.focus();sel.dispatchEvent(new Event('change',{bubbles:true}))};
-       results.append(b);
-     }
-     if(!matches.length)results.textContent='No matching values.';
+   const additional=kind==='InputLocale'&&pairs.length>0;
+   if(stored.dataset.allowEmpty==='true'&&!additional)rows.unshift({value:'',title:'Not configured',search:'not configured'});
+   if(additional&&!stored.value)input.placeholder='Choose another layout';
+   const blocked=row=>row.unavailable||(kind==='InputLocale'&&row.value!==stored.value&&pairs.includes(row.value));
+   const total=rows.filter(row=>row.value&&!blocked(row)).length;
+   let results=[],cursor=-1;
+   function close(){
+     menu.hidden=true;combo.classList.remove('open','above');clear.hidden=true;
+     input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');
+     toggle.setAttribute('aria-label','Show options for '+list.getAttribute('aria-label'));
+     const row=rows.find(item=>item.value===stored.value);
+     input.value=row?(row.utc?'('+row.utc+') ':'')+row.title+(row.detail&&!row.utc?' · '+row.detail:''):'';
+     input.setSelectionRange(0,0);input.scrollLeft=0;
+     list.replaceChildren();results=[];cursor=-1;
    }
-   button.onclick=()=>{
-     if(!box.hidden){hide();return}
-     box.hidden=false;button.setAttribute('aria-expanded','true');show();input.focus();
+   function choose(row){
+     if(!row||blocked(row))return;
+     const changed=stored.value!==row.value;
+     stored.value=row.value;close();input.focus({preventScroll:true});
+     if(changed)stored.dispatchEvent(new Event('change',{bubbles:true}));
+   }
+   function activate(index){
+     list.children[cursor]?.classList.remove('active');cursor=index;
+     if(index<0){input.removeAttribute('aria-activedescendant');return}
+     const option=list.children[index];
+     option.classList.add('active');input.setAttribute('aria-activedescendant',option.id);
+     const item=option.getBoundingClientRect(),box=list.getBoundingClientRect();
+     if(item.top<box.top)list.scrollTop+=item.top-box.top;
+     else if(item.bottom>box.bottom)list.scrollTop+=item.bottom-box.bottom;
+   }
+   function paint(){
+     results=matchRegional(rows,kind,input.value);
+     clear.hidden=!input.value;
+     list.innerHTML=results.map((row,i)=>{
+       const disabled=blocked(row);
+       const note=row.unavailable?'Unavailable during staging':disabled?'Already selected':'';
+       return `<div role="option" id="${list.id}-${i}" data-value="${esc(row.value)}" data-index="${i}" aria-selected="${row.value===stored.value}" aria-disabled="${!!disabled}">
+         ${row.utc?'<span class="osdw-offset">'+esc(row.utc)+'</span>':''}
+         <span>${esc(row.title)}${row.detail?'<span class="osdw-id">'+esc(row.detail)+'</span>':''}${note?'<span class="osdw-note">'+note+'</span>':''}</span>
+         ${icon('<path d="m5 12 4 4 10-10"/>')}
+       </div>`
+     }).join('');
+     const n=results.filter(row=>row.value&&!blocked(row)).length;
+     status.textContent=!results.length?'No matches. Try another name or code.':
+       results.length===1&&!results[0].value?'Not configured':n+' of '+total+(kind==='TimeZone'?' time zones':' available options');
+     list.scrollTop=0;cursor=-1;
+     activate(results.findIndex(row=>input.value.trim()?!blocked(row):row.value===stored.value));
+   }
+   function open(query=''){
+     if(!menu.hidden)return;
+     // Keep the search and results together within the scrollable editor.
+     const box=combo.getBoundingClientRect(),bounds=body?.getBoundingClientRect()||{top:0,bottom:window.innerHeight};
+     const above=box.top-bounds.top,below=bounds.bottom-box.bottom;
+     const up=below<270&&above>below;
+     combo.classList.toggle('above',up);
+     list.style.maxHeight=Math.max(80,Math.min(300,(up?above:below)-48))+'px';
+     menu.hidden=false;combo.classList.add('open');input.setAttribute('aria-expanded','true');
+     toggle.setAttribute('aria-label','Close options for '+list.getAttribute('aria-label'));
+     input.value=query;paint();
+   }
+   combo.onmousedown=e=>{if(e.target!==input)e.preventDefault()};
+   combo.addEventListener('focusout',e=>{if(!combo.contains(e.relatedTarget))close()});
+   combo.querySelector('.osdw-line').onclick=e=>{
+     input.focus({preventScroll:true});
+     if(clear.contains(e.target)){input.value='';paint()}
+     else if(toggle.contains(e.target)&&!menu.hidden)close();
+     else open();
    };
-   input.oninput=show;
-   box.onkeydown=e=>{
-     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();hide();button.focus()}
-     if(e.key==='ArrowDown'&&e.target===input){e.preventDefault();results.querySelector('button:enabled')?.focus()}
-     if(e.key==='Enter'&&e.target===input){e.preventDefault();results.querySelector('button:enabled')?.click()}
+   list.onclick=e=>{
+     const option=e.target.closest('[role=option]');
+     if(option)choose(results[Number(option.dataset.index)]);
    };
+   input.onbeforeinput=()=>open();
+   input.oninput=()=>menu.hidden?open(input.value):paint();
+   input.onkeydown=e=>{
+     if(e.isComposing)return;
+     if(e.key==='Escape'){
+       if(!menu.hidden){e.preventDefault();e.stopPropagation();close()}
+     }else if(e.key==='Tab')close();
+     else if(e.key==='Enter'||(menu.hidden&&e.key===' ')){
+       e.preventDefault();
+       if(menu.hidden)open();else choose(results[cursor]);
+     }else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+       e.preventDefault();
+       if(menu.hidden){open();return}
+       const step=e.key==='ArrowDown'?1:-1;
+       let next=cursor+step;
+       while(results[next]&&blocked(results[next]))next+=step;
+       if(results[next])activate(next);
+     }else if(menu.hidden&&e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey)open();
+   };
+   close();
  }
 }
 function regionalForm(s){
@@ -233,8 +365,11 @@ function regionalForm(s){
  const pairs=s.inputLocale,automatic=follows(s);
  const auto=check('regional-auto','Use the default keyboard for the display language',automatic,
    'Choose a display language first. When it changes, the keyboard follows it automatically. '+autoHelp,!s.displayLanguage);
- const top=one('timeZone')+one('countryOrRegion')+one('regionalFormat')+one('systemLocale')+one('displayLanguage')+auto;
- if(automatic)return top+'<p class="osdw-example">'+esc(previewTip(s.displayLanguage))+'</p>';
+ const intro='<div class="osdw-intro">Open a list to search by name or code. Leave a field <strong>Not configured</strong> to keep its current setting.</div>';
+ const linked=s.displayLanguage?'When enabled, this replaces manual layouts and follows the display language.':'Choose a display language to enable this option.';
+ const top=intro+one('timeZone')+one('countryOrRegion')+one('regionalFormat')+one('systemLocale')+one('displayLanguage')+
+   '<div class="osdw-auto">'+auto+'<div class="osdw-caption" id="regional-auto-hint">'+linked+'</div></div>';
+ if(automatic)return top+'<div class="osdw-example">Default keyboard for '+esc(s.displayLanguage)+' · '+esc(previewTip(s.displayLanguage))+'</div>';
  const actions=(i)=>'<div class="component-row-actions">'+[['up','Move up','↑',i===0],['down','Move down','↓',i===pairs.length-1],['delete','Remove layout','×',false]]
  .map(([act,label,text,off])=>'<button type="button" class="component-move" data-ws-move="'+act+'" data-ws-index="'+i+'" aria-label="'+label+' '+(i+1)+'"'+(off?' disabled':'')+'>'+text+'</button>').join('')+'</div>';
  let keyboard=pairs.map((v,i)=>dropdown('InputLocale',v,'regional-layout-'+i,i?'Keyboard layout '+(i+1):'Default keyboard',actions(i),false)).join('');
@@ -247,9 +382,10 @@ function regionalForm(s){
 const lastLayouts=new WeakMap();
 function mountRegion(root,s,render,updateOutput){
  const $=id=>root.querySelector('#regional-'+id);
- const restart=id=>{render();$(id)?.focus({preventScroll:true})};
+ const restart=id=>{render();($(id+'-input')||$(id))?.focus({preventScroll:true})};
  const pairs=s.inputLocale;
- wireSearch(root);
+ wireSearch(root,pairs);
+ $('auto').setAttribute('aria-describedby','regional-auto-hint');
  for(const [key,kind] of Object.entries(keys)){
    if(key==='inputLocale')continue;
    $(kind).onchange=e=>{
@@ -270,7 +406,6 @@ function mountRegion(root,s,render,updateOutput){
  for(let i=0;i<=pairs.length;i++){
    const select=i===pairs.length?$('next'):$('layout-'+i);
    if(!select)continue;
-   for(const item of select.options)if(!item.selected&&pairs.includes(item.value))item.disabled=true;
    select.onchange=()=>{if(select.value){pairs[i]=select.value;restart('layout-'+i)}};
  }
  for(const action of root.querySelectorAll('[data-ws-move]')){

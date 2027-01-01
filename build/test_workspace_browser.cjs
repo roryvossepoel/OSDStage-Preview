@@ -89,16 +89,51 @@ async function checkNativeWindowsSettings(browser,homeUrl){
     }
     await open('RegionalSettings');
     assert(await commit.isDisabled());
-    await field('regional-TimeZone').selectOption('Tokyo Standard Time');
-    await field('regional-CountryOrRegion').selectOption('BE');
-    await field('regional-RegionalFormat').selectOption('en-US');
-    await field('regional-SystemLocale').selectOption('fr-FR');
-    await field('regional-DisplayLanguage').selectOption('nl-NL');
+    const filterRegion=async (key,query)=>{
+      const input=field('regional-'+key+'-input');
+      await input.click();
+      await input.fill(query);
+      assert.equal(await input.getAttribute('aria-expanded'),'true');
+      return field('regional-'+key+'-list');
+    };
+    const chooseRegion=async (key,query,value)=>{
+      const list=await filterRegion(key,query);
+      await list.locator('[role="option"][data-value="'+value+'"]').click();
+    };
+    const zone=field('regional-TimeZone-input');
+    await filterRegion('TimeZone','Tokyo');
+    await zone.press('Enter');
+    const selectedZone=await zone.inputValue();
+    assert.match(selectedZone,/Tokyo/);
+    const emptyList=await filterRegion('TimeZone','no-such-time-zone');
+    assert.equal(await emptyList.getByRole('option').count(),0);
+    await zone.press('Escape');
+    assert.equal(await zone.inputValue(),selectedZone,'Escape restores the zone and keeps the editor open');
+    const offsets=await filterRegion('TimeZone','UTC+1');
+    assert(await offsets.locator('[data-value="W. Europe Standard Time"]').isVisible());
+    await field('regional-CountryOrRegion-input').focus();
+    assert.equal(await zone.getAttribute('aria-expanded'),'false');
+    assert.equal(await zone.inputValue(),selectedZone,'Leaving without choosing restores the saved selection');
+    assert.deepEqual(await save('regional'),{TimeZone:'Tokyo Standard Time'});
+    await edit('regional');
+    await chooseRegion('CountryOrRegion','Belgium','BE');
+    await chooseRegion('RegionalFormat','en-US','en-US');
+    await chooseRegion('SystemLocale','fr-FR','fr-FR');
+    await chooseRegion('DisplayLanguage','nl-NL','nl-NL');
+    await chooseRegion('next','0413:00020409','0413:00020409');
+    const duplicate=await filterRegion('next','0413:00020409');
+    assert.equal(await duplicate.getByRole('option').getAttribute('aria-disabled'),'true');
+    await field('regional-next-input').press('Escape');
+    await editor.locator('.osdw-pair summary').click();
+    await chooseRegion('Lang','en-US','0409');
+    await chooseRegion('Klid','00000409','00000409');
+    await field('regional-add-pair').click();
+    const region={TimeZone:'Tokyo Standard Time',CountryOrRegion:'BE',RegionalFormat:'en-US',
+      SystemLocale:'fr-FR',DisplayLanguage:'nl-NL'};
+    assert.deepEqual(await save('regional'),{...region,InputLocale:['0413:00020409','0409:00000409']});
+    await edit('regional');
     await field('regional-auto').check();
-    assert.deepEqual(await save('regional'),{
-      TimeZone:'Tokyo Standard Time',CountryOrRegion:'BE',RegionalFormat:'en-US',
-      SystemLocale:'fr-FR',DisplayLanguage:'nl-NL',InputLocale:['nl-NL']
-    });
+    assert.deepEqual(await save('regional'),{...region,InputLocale:['nl-NL']});
     await open('ComputerName');
     assert(await field('ws-generateMode').isChecked());
     assert.equal(await field('ws-prefix').inputValue(),'PC-');

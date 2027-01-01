@@ -29,13 +29,21 @@ class PreviewGuide(NamedTuple):
 PREVIEW_GUIDES = {
     'regional-settings': PreviewGuide(
         'Add-OSDStageRegionalSettings',
-        """<p>Set only the values you need. The time zone controls the clock. Country or region
-        sets the home location. Regional format controls dates, numbers and currency. System
-        locale applies to non-Unicode applications.</p>
-        <p>Choose a display language already installed in the Windows image. Select the automatic
-        keyboard option to follow that language, or choose up to 16 distinct language and keyboard
-        pairs. The first pair is the default.</p>
-        <p>For Windows Autopilot or device preparation, limit this component to the time zone.</p>""",
+        """<p>Choose only the settings to change. To adjust the clock and daylight saving rules,
+        select <strong>Time zone</strong> and leave the other fields set to <strong>Not configured</strong>.
+        For Windows Autopilot or device preparation, limit this component to the time zone.</p>
+        <p>Open any list and start typing. Find a time zone by city, UTC offset or Windows ID.
+        Search the other lists by name or code. Press Enter to select a result or Escape to
+        keep the current value.</p>
+        <ul><li><strong>Country or region</strong> sets the home location for local content and services.</li>
+        <li><strong>Regional format</strong> determines how dates, times, numbers and currency appear.</li>
+        <li><strong>System locale</strong> sets the code page for older, non-Unicode programs.
+        Leave it unchanged unless an application needs a specific code page.</li>
+        <li><strong>Display language</strong> sets the language of Windows menus and dialogs.
+        Its language pack must already be in the Windows image.</li>
+        <li><strong>Keyboard layout</strong> determines which characters the keys type. Select a display
+        language to use its default keyboard, or choose up to 16 distinct language and keyboard
+        combinations. The first is the default.</li></ul>""",
         "Add-OSDStageRegionalSettings -TimeZone 'W. Europe Standard Time' -CountryOrRegion 'BE' "
         "-RegionalFormat 'en-US' -SystemLocale 'fr-FR' -DisplayLanguage 'nl-NL' -InputLocale @('nl-NL')",
         """Compare the country, display language and preferred keyboard at first sign-in and

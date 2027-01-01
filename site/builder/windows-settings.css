@@ -1,18 +1,59 @@
-/* Native selects remain available when the optional filter is closed. */
-.builder-dialog .osdw-select{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
-.builder-dialog .osdw-select select{min-width:0;flex:1 1 170px;width:0;margin:0;text-overflow:ellipsis}
-.builder-dialog .osdw-select .osdw-find{width:40px;height:40px;flex:none}
-.builder-dialog .osdw-search{margin:6px 0 12px}
-.builder-dialog .osdw-search[hidden]{display:none}
-.builder-dialog .osdw-matches{overflow:auto;max-height:200px;margin-top:6px;font-weight:400}
-.builder-dialog .osdw-matches button{display:block;width:100%;padding:8px;text-align:left;font:inherit;color:var(--ink);background:transparent;border:0;border-bottom:1px solid var(--edge);overflow-wrap:anywhere;cursor:pointer}
-.builder-dialog .osdw-matches button:disabled{cursor:default;opacity:.6}
-.builder-dialog .osdw-matches button:enabled:hover,.builder-dialog .osdw-matches button:focus-visible{background:var(--builder-selection)}
-.builder-dialog .osdw-example{font-size:.875rem;color:var(--soft);font-weight:400;line-height:1.5;overflow-wrap:anywhere}
-.builder-dialog .osdw-pair summary{cursor:pointer;font-weight:600;color:var(--green);padding:6px 0}
-.builder-dialog .osdw-pair span{margin-left:8px}
+/* Regional settings. The selected value and the search share one control. */
+.builder-dialog #component-description:has(+ #component-form .osdw-combo){display:none}
+.osdw-intro{font-size:var(--type-label);line-height:1.55;color:var(--soft);margin:0 0 16px}
+.osdw-intro strong{font-weight:600;color:var(--ink)}
+.builder-dialog .dialog-body .field:has(.osdw-combo){margin:0 0 16px;line-height:1.45}
+.builder-dialog .dialog-body .field:has(#regional-TimeZone-input){border-bottom:1px solid var(--edge);padding-bottom:18px}
+.osdw-caption,.osdw-example{color:var(--soft);font-size:var(--type-caption);font-weight:400;line-height:1.5;overflow-wrap:anywhere}
+.osdw-caption{margin-top:2px}
+.osdw-auto{margin:0 0 16px}
+.builder-dialog .osdw-auto .component-check-help{margin:0}
+.osdw-auto .osdw-caption{margin-left:24px}
+.osdw-example{display:inline-block;background:var(--wash);padding:8px 12px;border-radius:6px;color:var(--ink)}
+.osdw-example:empty{display:none}
+.osdw-pair summary{cursor:pointer;font-size:var(--type-label);font-weight:600;color:var(--accent);padding:6px 0}
+.osdw-pair[open] summary{margin-bottom:6px}
+.osdw-pair .osdw-example{margin:6px 0 0 8px}
+.osdw-select{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
 .builder-dialog .osdw-select .component-row-actions{gap:4px;margin-left:auto}
-
+.osdw-combo{position:relative;min-width:0;flex:1 1 190px}
+.osdw-line{display:flex;align-items:center;padding:0 5px 0 12px;border:1px solid var(--builder-border);border-radius:8px;background:var(--paper);color:var(--ink);cursor:text}
+.osdw-line:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--builder-selection)}
+.osdw-combo.open .osdw-line{border-color:var(--accent);border-radius:8px 8px 0 0;box-shadow:none}
+.osdw-combo.open.above .osdw-line{border-radius:0 0 8px 8px}
+.builder-dialog .osdw-line input[type=text]{min-width:0;width:100%;height:44px;margin:0;padding:0;background:transparent;border:0;outline:none;box-shadow:none;font-size:var(--type-compact);font-weight:500;line-height:1.45;text-overflow:ellipsis}
+.osdw-line input::placeholder{font-size:var(--type-label);color:var(--soft);font-weight:400}
+.osdw-line>svg{display:none;flex:none;color:var(--soft);margin-right:9px}
+.osdw-combo.open .osdw-line>svg{display:block}
+.osdw-line button{display:grid;place-items:center;flex:none;cursor:pointer;background:transparent;color:var(--soft);border:0;border-radius:6px;padding:0;width:34px;height:34px}
+.osdw-line button:hover{background:var(--builder-selection);color:var(--accent)}
+.osdw-combo.open .osdw-toggle svg{transform:rotate(180deg)}
+.osdw-menu{position:absolute;z-index:5;top:100%;left:0;right:0;background:var(--paper);border:1px solid var(--accent);border-top:0;border-radius:0 0 9px 9px;overflow:hidden;box-shadow:0 7px 16px #17362d1a}
+.osdw-combo.above .osdw-menu{top:auto;bottom:100%;border-top:1px solid var(--accent);border-bottom:0;border-radius:9px 9px 0 0;box-shadow:0 -7px 16px #17362d1a}
+.osdw-combo [role=listbox]{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.osdw-combo [role=option]{display:grid;align-items:center;gap:10px;grid-template-columns:minmax(0,1fr) 18px;font-size:var(--type-label);font-weight:550;min-height:44px;line-height:1.42;cursor:pointer;padding:9px 14px;overflow-wrap:anywhere}
+.osdw-combo [role=option]+[role=option]{border-top:1px solid var(--edge)}
+.osdw-combo [role=option]:has(.osdw-offset){grid-template-columns:94px minmax(0,1fr) 18px}
+.osdw-combo [aria-disabled=true]{cursor:default;color:var(--soft);font-weight:400}
+.osdw-combo [aria-disabled=false]:hover,.osdw-combo .active{background:var(--builder-selection)}
+.osdw-combo .active{box-shadow:inset 3px 0 var(--accent)}
+.osdw-combo [aria-selected=true],.osdw-offset{color:var(--accent)}
+.osdw-combo [aria-selected=false] svg{visibility:hidden}
+.osdw-offset,.osdw-id{font-family:var(--type-mono);font-size:var(--type-caption)}
+.osdw-id,.osdw-note{display:block;color:var(--soft);margin-top:2px;font-weight:400}
+.osdw-count,.osdw-note{font-size:var(--type-caption)}
+.osdw-count{border-top:1px solid var(--edge);background:var(--wash);color:var(--soft);font-weight:400;padding:8px 14px}
+@media(max-width:550px){
+  .builder-dialog .osdw-line input[type=text]{font-size:1rem}
+  .osdw-line{padding-left:9px}
+  .osdw-line input::placeholder{font-size:var(--type-caption)}
+  .osdw-combo [role=option]:has(.osdw-offset){grid-template-columns:minmax(0,1fr) 18px;gap:1px 5px;padding:9px 11px}
+  .osdw-combo [role=option] span{grid-column:1}
+  .osdw-combo [role=option] svg{grid-column:2;grid-row:1/3}
+}
+@media(forced-colors:active){
+  .osdw-combo .active,.osdw-line:focus-within{outline:2px solid Highlight;outline-offset:-2px}
+}
 /* Computer name. The controls follow the order of the generated name. */
 .builder-dialog #component-description:has(+ #component-form .osdw-name){display:none}
 .osdw-name{container:computer-name / inline-size;font-size:var(--type-label);line-height:1.45}
