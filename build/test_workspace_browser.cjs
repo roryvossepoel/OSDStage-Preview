@@ -13,6 +13,137 @@ const server=http.createServer(async(req,res)=>{
     res.end(await fs.readFile(name));
   }catch{res.statusCode=404;res.end('Not found');}
 });
+const windowsCommands={
+  DefenderUpdate:'DefenderUpdate',RegionalSettings:'RegionalSettings',ComputerName:'ComputerName',OOBE:'OOBE',
+  Shortcuts:'Shortcut',Run:'Run',RunOnce:'RunOnce',ScheduledTasks:'ScheduledTask'
+};
+// Use a separate deployment so unrelated catalog and removal tests keep their own selections.
+async function checkNativeWindowsSettings(browser,homeUrl){
+  const p=await browser.newPage({viewport:{width:1366,height:900}});
+  const errors=[],requests=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  await p.route('https://portal.example.test/**',route=>{requests.push(route.request().url());return route.abort();});
+  const card=id=>p.locator('#workspace-items [data-component-key="Built-in:'+id+'"]');
+  const editor=p.locator('#inline-editor[open]'),field=id=>editor.locator('#'+id);
+  const commit=field('commit'),search=p.locator('#workspace-search');
+  const open=async id=>{
+    await card(id).locator('[data-action="add"]').click();
+    await editor.waitFor();
+    assert(await editor.locator('.field-help-toggle').count()>0,id+' provides field help');
+  };
+  const edit=async key=>{
+    await p.locator('#selection-list [data-selection-key="'+key+'"] [data-edit]').click();
+    await editor.waitFor();
+  };
+  const save=async key=>{
+    assert(await commit.isEnabled(),key+' is valid');
+    await commit.click();
+    await editor.waitFor({state:'detached'});
+    const commands=await p.evaluate(key=>BuilderComponents.commands(key,project.parts[key]),key);
+    assert.equal(commands.length,1,key);
+    return commands[0].params;
+  };
+  try{
+    await p.goto(new URL('builder/#/start/DefenderUpdate',homeUrl).href);
+    await p.locator('#foundation-continue').click();
+    await p.locator('#repository-continue').click();
+    await card('DefenderUpdate').waitFor();
+    assert.equal(await p.locator('#workspace-items .workspace-card').count(),1);
+    await search.fill('');
+    await p.locator('[data-workspace-category="settings"]').click();
+    for(const id of Object.keys(windowsCommands)){
+      assert.equal(await card(id).count(),1,id+' is a Windows setting');
+      assert(await card(id).locator('[data-action="add"]').isEnabled(),id+' is available without a repository');
+    }
+    await open('DefenderUpdate');
+    assert.equal(await field('defender-action').inputValue(),'Update');
+    await editor.locator('.defender-options summary').click();
+    const age=field('defender-maxAgeHours'),timeout=field('defender-timeoutSeconds');
+    assert.equal(await age.inputValue(),'0');
+    assert.equal(await timeout.inputValue(),'120');
+    assert.equal(await field('defender-failOnError').isChecked(),false);
+    await age.fill('721');
+    assert(await commit.isDisabled());
+    await age.fill('24');
+    await timeout.fill('14');
+    assert(await commit.isDisabled());
+    await timeout.fill('300');
+    await field('defender-failOnError').check();
+    assert.deepEqual(await save('defender'),{MaxAgeHours:24,TimeoutSeconds:300,FailOnError:true});
+    await edit('defender');
+    assert.equal(await timeout.inputValue(),'300');
+    await field('defender-action').selectOption('CheckOnly');
+    assert.equal(await timeout.count(),0);
+    assert.deepEqual(await save('defender'),{CheckOnly:true,MaxAgeHours:24,FailOnError:true});
+
+    await open('RegionalSettings');
+    assert(await commit.isDisabled());
+    await field('regional-TimeZone').selectOption('Tokyo Standard Time');
+    await field('regional-CountryOrRegion').selectOption('BE');
+    await field('regional-RegionalFormat').selectOption('en-US');
+    await field('regional-SystemLocale').selectOption('fr-FR');
+    await field('regional-DisplayLanguage').selectOption('nl-NL');
+    await field('regional-auto').check();
+    assert.deepEqual(await save('regional'),{
+      TimeZone:'Tokyo Standard Time',CountryOrRegion:'BE',RegionalFormat:'en-US',
+      SystemLocale:'fr-FR',DisplayLanguage:'nl-NL',InputLocale:['nl-NL']
+    });
+    await open('ComputerName');
+    await field('ws-name').fill('123456');
+    assert(await commit.isDisabled());
+    await field('ws-name').fill('LT-%SERIAL:LAST:6%');
+    assert.match(await field('ws-result').textContent(),/LT-4193HH/);
+    assert.deepEqual(await save('computername'),{ComputerName:'LT-%SERIAL:LAST:6%'});
+    await edit('computername');
+    await field('ws-source').selectOption('prompt');
+    assert.deepEqual(await save('computername'),{Prompt:true});
+    await open('OOBE');
+    assert(await commit.isDisabled());
+    await field('oobe-disable-express').check();
+    assert.deepEqual(await save('oobe'),{DisableExpressSettings:true});
+
+    await open('Shortcuts');
+    const url='https://portal.example.test/';
+    await field('shortcut-0-name').fill('Intranet');
+    await field('shortcut-0-target').fill(url);
+    assert.equal(await field('shortcut-0-iconSource').inputValue(),'Automatic');
+    assert.equal(await field('shortcut-0-arguments').isVisible(),false);
+    await field('shortcut-0-iconSource').selectOption('Custom');
+    assert(await commit.isDisabled());
+    await field('shortcut-0-iconSource').selectOption('Windows');
+    await field('shortcut-0-location').selectOption('StartMenu');
+    assert.deepEqual(await save('shortcuts'),{Name:'Intranet',TargetPath:url,Location:'StartMenu',IconSource:'Windows'});
+    const target='%ProgramFiles%\\Contoso\\Welcome.exe';
+    for(const [id,key] of [['Run','run'],['RunOnce','runonce'],['ScheduledTasks','tasks']]){
+      await open(id);
+      assert(await commit.isDisabled());
+      const first=name=>field('start-'+key+'-0-'+name);
+      await first('name').fill(id);
+      await first('target').fill(target);
+      if(key==='tasks'){
+        await first('trigger').selectOption('Weekly');
+        await first('time').fill('09:30');
+        assert(await commit.isDisabled());
+        await editor.locator('[data-start-day="Monday"]').check();
+        assert.deepEqual(await save(key),{Name:id,Target:target,Trigger:'Weekly',At:'09:30',DaysOfWeek:['Monday']});
+      }else{
+        await first('scope').selectOption('User');
+        assert(await commit.isDisabled());
+        await first('scope').selectOption('Machine');
+        assert.deepEqual(await save(key),{Name:id,Scope:'Machine',Target:target});
+      }
+    }
+    await p.locator('#review-step').click();
+    await p.locator('#review-output').waitFor();
+    const code=await p.locator('#review-code').textContent();
+    const staged=Array.from(code.matchAll(/^[ \t]*Add-OSDStage([A-Za-z]+)\b/gm),m=>m[1]);
+    assert.deepEqual(staged.sort(),Object.values(windowsCommands).sort());
+    for(const key of ['CheckOnly','FailOnError','Prompt','DisableExpressSettings'])assert.match(code,new RegExp('-'+key+'(?=\\s|$)'));
+    assert.doesNotMatch(code,/-TimeoutSeconds\b|LT-%SERIAL/);
+    assert.deepEqual(requests,[],'Editing a shortcut must not contact the website');
+    assert.deepEqual(errors,[]);
+  }finally{await p.close();}
+}
 (async()=>{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   let browser;
@@ -589,7 +720,7 @@ const server=http.createServer(async(req,res)=>{
     const listBox=await entry.locator('.catalog-results').boundingBox();
     const sidebarBox=await catalogSidebar.boundingBox();
     assert(sidebarBox.x+sidebarBox.width<listBox.x,'Categories sit beside the catalog on desktop');
-    assert.equal(await entry.locator('[data-workspace-category="all"] .category-count').textContent(),'41');
+    assert.equal(await entry.locator('[data-workspace-category="all"] .category-count').textContent(),'49');
     assert.equal(await entry.locator('.workspace-card.is-browse').first().evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 255, 255)');
     const filterBox=await entry.locator('#workspace-search').boundingBox();
     const categoryBox=await entry.locator('[data-workspace-category="all"]').boundingBox();
@@ -672,7 +803,14 @@ const server=http.createServer(async(req,res)=>{
     await entry.locator('#workspace-search').fill('7-Zip');
     assert.equal(await entry.locator('#workspace-items .workspace-card').count(),1);
     await entry.locator('#workspace-search').fill('');
-    await entry.locator('#workspace-architecture-filter').selectOption('x86');
+    for(const arch of ['x64','arm64','x86']){
+      await entry.locator('#workspace-architecture-filter').selectOption(arch);
+      for(const [id,command] of Object.entries(windowsCommands)){
+        const card=entry.locator('#workspace-items [data-component-key="Built-in:'+id+'"]');
+        assert.equal(await card.count(),arch==='x86'?0:1,id+' on '+arch);
+        if(arch!=='x86')assert.equal(await card.locator('.workspace-component-command code').textContent(),'Add-OSDStage'+command);
+      }
+    }
     assert.equal(await entry.locator('[data-component-key="Built-in:DotNetDesktopRuntime"]').count(),1);
     assert.equal(await entry.locator('[data-component-key="Built-in:MicrosoftCompanyPortal"]').count(),0);
     await builderNav.click();
@@ -1770,7 +1908,7 @@ const server=http.createServer(async(req,res)=>{
     assert(await exploreCatalog(page).isVisible(),'Components includes a local Catalog link');
     assert.equal(await page.locator('[data-workspace-view]').count(),0);
     const descriptions=await cards.locator('.workspace-card-name p').allTextContents();
-    assert.equal(descriptions.length,41);
+    assert.equal(descriptions.length,49);
     assert.equal(await items.locator('[data-component-key="Built-in:Certificates"]').count(),0);
     for(const [type,icon] of [['certificates','certificates'],['fonts','fonts'],['drivers','drivers'],['scripts','script'],['wallpaper','wallpaper'],['lockscreen','lockscreen']]){
       const placeholder=items.locator('article[data-component-key="Repository type:'+type+'"]');
@@ -1797,7 +1935,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await items.locator('[data-component-key="Built-in:RegistrySettings"]').count(),1);
     assert.equal(await items.locator('[data-component-key="Built-in:Microsoft365Apps"]').count(),0);
     await chooseCategory('all');
-    assert.equal(await cards.count(),41);
+    assert.equal(await cards.count(),49);
     assert(descriptions.every(s=>s.length>0&&s.length<=85&&!['Windows configuration','Office applications'].includes(s)),JSON.stringify(descriptions));
     assert.equal(await cards.filter({has:page.getByRole('heading',{name:'Microsoft 365 Apps',exact:true})}).locator('.workspace-card-name p').textContent(),'Microsoft 365 productivity apps');
     assert.equal(await cards.getByRole('heading',{name:'Windows Update',exact:true}).count(),1);
@@ -1814,7 +1952,7 @@ const server=http.createServer(async(req,res)=>{
       const b=el.getBoundingClientRect(),s=getComputedStyle(el),action=el.querySelector('[data-component]').getBoundingClientRect(),info=el.querySelector('.field-help-toggle').getBoundingClientRect();
       return {x:b.x,y:b.y,width:b.width,height:b.height,background:s.backgroundColor,border:s.borderColor,actionX:action.x-b.x,actionY:action.y-b.y,actionWidth:action.width,actionHeight:action.height,infoRight:b.right-info.right,infoTop:info.top-b.top,infoWidth:info.width};
     }));
-    assert.deepEqual(await page.locator('[data-workspace-category] .category-count').allTextContents(),['41','14','16','7','1','1','1','1']);
+    assert.deepEqual(await page.locator('[data-workspace-category] .category-count').allTextContents(),['49','14','24','7','1','1','1','1']);
     // Measure the usable area next to the cart. Keep the two columns of tiles.
     for(const width of [1536,1280,1366]){
       await page.setViewportSize({width,height:900});
@@ -1882,7 +2020,7 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#repository-continue').click();
     await page.locator('#choose-view').waitFor();
     await page.locator('#browse-category').selectOption('all');
-    assert.equal(await cards.count(),41);
+    assert.equal(await cards.count(),49);
     const mobileTiles=await layout();
     assert(mobileTiles[1].y>=mobileTiles[0].y+mobileTiles[0].height&&Math.abs(mobileTiles[0].x-mobileTiles[1].x)<1,JSON.stringify(mobileTiles));
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Component cards overflow on mobile');
@@ -2601,7 +2739,15 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await field('associationInlineXml').inputValue(),validXML);
     await settingsEditor.locator('[data-cancel]').click();
     await settingsEditor.waitFor({state:'detached'});
+    await checkNativeWindowsSettings(browser,homeUrl);
     await openSettings('WindowsUpdate','Windows Update','windows-update.md');
+    assert.equal(await page.locator('#defender-lab,[data-defender-lab],#defender-lab-entry').count(),0);
+    await field('updateTimeout').fill('4');
+    assert.equal(await field('commit').isDisabled(),true);
+    await field('updateTimeout').fill('181');
+    assert.equal(await field('commit').isDisabled(),true);
+    await field('updateTimeout').fill('30');
+    assert.equal(await field('commit').isEnabled(),true);
     assert.equal(await field('updates-action').inputValue(),'install');
     assert.match(await field('updates-definitions').textContent(),/Microsoft Defender definitions are included by default/);
     assert.equal(await settingsEditor.locator('[data-field="drivers"]').isChecked(),false);
@@ -2610,6 +2756,8 @@ const server=http.createServer(async(req,res)=>{
     await field('driverClassMode').selectOption('include');
     assert.equal(await field('commit').isDisabled(),true);
     await settingsEditor.locator('[data-driver-class="Networking"]').check();
+    await field('driver-custom').fill('Future*');
+    assert.equal(await field('commit').isDisabled(),true);
     await field('driver-custom').fill('FutureClass');
     await field('updates-action').selectOption('scan');
     assert.match(await field('updates-definitions').textContent(),/scan includes eligible Microsoft Defender definitions\. Nothing is installed/);
@@ -3132,14 +3280,14 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await page.locator('#browse-category').inputValue(),'all');
     assert.equal(await page.locator('[data-workspace-category="all"]').getAttribute('aria-pressed'),'true');
     assert.equal(await sourceFilter.inputValue(),'all');
-    assert.equal(await cards.count(),37);
+    assert.equal(await cards.count(),45);
     assert.equal(await page.locator('#cart-repository').textContent(),'2 packages available');
     assert.equal(await page.locator('#selection-list').getByText('7-Zip',{exact:true}).count(),1);
     await sourceFilter.selectOption('repository');
     await chooseCategory('all');
     assert.equal(await cards.count(),2);
     await sourceFilter.selectOption('all');
-    assert.equal(await cards.count(),37);
+    assert.equal(await cards.count(),45);
     assert.equal(await items.locator('[data-component-key^="Repository type:"]').count(),0);
     await page.setViewportSize({width:390,height:844});
     const filterLayout=await sourceFilter.evaluate(el=>{
@@ -3270,7 +3418,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(await sourceFilter.inputValue(),'all');
     await page.locator('#workspace-search').fill('');
     await chooseCategory('all');
-    assert.equal(await cards.count(),41);
+    assert.equal(await cards.count(),49);
     await page.locator('#repository-step').click();
     await connectCatalog();
     assert.equal(await page.locator('#selection-list').getByText('FixtureApp',{exact:true}).count(),0);

@@ -86,7 +86,8 @@ const Deployment = (() => {
   }
   function rows(project) {
     // Match the staging flow in the module's builder. Check updates after the other workloads.
-    return Object.entries(project.parts).sort(([a],[b]) => Number(a === 'updates') - Number(b === 'updates'));
+    const rank=key=>key==='defender'?-1:key==='updates'?1:0;
+    return Object.entries(project.parts).sort(([a],[b])=>rank(a)-rank(b));
   }
   function executionRows(project){
     const items=rows(project),combined=items.filter(([key])=>fileTypes.includes(key)).flatMap(([,item])=>item.fileOperations||[]).sort((a,b)=>a._order-b._order);
@@ -99,6 +100,7 @@ const Deployment = (() => {
     });
   }
   function detail(key, item) {
+    if(B.definitions[key]?.native)return B.definitions[key].detail(item);
     if (key === 'updates' || key === 'startmenu') {
       // Read the same parameters as the export, including inline JSON and older projects.
       try {
@@ -225,7 +227,7 @@ const Deployment = (() => {
       issues.push(...errors.map(e => title(key) + ' · ' + e.message));
       if (errors.length) continue;
       const cfg = key === 'apps' ? state : B.state(key, state);
-      files.push(...C.requiredFiles(cfg, key === 'apps' ? APPS : []));
+      if(!B.definitions[key]?.native)files.push(...C.requiredFiles(cfg, key === 'apps' ? APPS : []));
       const repositoryIds = key === 'apps' ? state.repoSelected : B.isRepository(key) ? C.list(state.repositoryIds) : [];
       const expectedType = key === 'apps' ? 'App' : B.definitions[key].repositoryType;
       const previousIssueCount = issues.length;
@@ -250,7 +252,10 @@ const Deployment = (() => {
       const block = key === 'apps' ? S.appCode(state, APPS, 'stage', scriptOptions) : B.generate(key, state, scriptOptions);
       blocks.push((B.definitions[key]?.preset?'':'# ' + title(key) + '\r\n') + block.trimEnd());
     }
-    const requiredParameters = C.requiredModuleParameters(commandDescriptors);
+    // Only repository apps and scripts can use the optional architecture policy.
+    if (!apps?.repoSelected?.length && !project.parts.scripts) base.repositoryArchitectureMismatchAction = 'Fail';
+    const configuration = C.deploymentConfiguration(base, compact);
+    const requiredParameters = C.requiredModuleParameters([{name:'Set-OSDStageConfiguration',params:configuration}, ...commandDescriptors],base.windowsPath);
     const compatibilityIssue = C.moduleCompatibilityIssue(base, requiredParameters);
     if (compatibilityIssue) issues.push(compatibilityIssue);
     if (issues.length) return {issues, files, code:''};
@@ -258,7 +263,7 @@ const Deployment = (() => {
     const needsFilesRoot = files.some(f => !/^[a-z]:\\/i.test(f.path));
     const header = ['# WinPE · after Windows is applied, before the first reboot.', '& {', "$ErrorActionPreference = 'Stop'"];
     if (needsFilesRoot) header.push('$stageFilesRoot = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }');
-    return {issues, files, requiredParameters, code:header.join('\r\n')+'\r\n\r\n'+script+'\r\n}\r\n'};
+    return {issues, files, configuration, requiredParameters, code:header.join('\r\n')+'\r\n\r\n'+script+'\r\n}\r\n'};
   }
   return {imageCatalogWarning, types, title, rows, executionRows, normalizeParts, savePart, route, selections, removeComponent, onlineProject, storageProject, appsForBase,
     build: (project, catalogRows = [], options={}) => C.withDeploymentFiles(() => build(onlineProject(project), catalogRows, options))};

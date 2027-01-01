@@ -565,3 +565,156 @@ test('Foundation rejects file names and invalid output folders before script gen
   }
  }
 });
+
+test('repository architecture Skip is explicit, guarded before preflight and limited to apps and scripts',()=>{
+ const skip={...brandBase,repositoryArchitectureMismatchAction:'Skip'};
+ const rows=[{id:'ExampleScript',type:'Script',architecture:'x64',status:'ready',verified:true}];
+ const parts={scripts:{repositoryIds:'ExampleScript'}};
+ for(const build of ['Deployment.build','WorkspaceCode.build']){
+  const strict=withImages(build,parts,rows);
+  assert.deepEqual(Array.from(strict.issues),[]);
+  assert.doesNotMatch(strict.code,/RepositoryArchitectureMismatchAction/);
+  const opted=withImages(build,parts,rows,skip);
+  assert.deepEqual(Array.from(opted.issues),[]);
+  const script=opted.code;
+  const guard=script.indexOf(".Parameters.ContainsKey('RepositoryArchitectureMismatchAction')");
+  const setting=script.indexOf("-RepositoryArchitectureMismatchAction 'Skip'");
+  assert(guard>script.indexOf('Import-Module ')&&guard<setting);
+  assert(setting<script.indexOf('Test-OSDStageRepositoryAvailability'));
+  assert.match(script,/ExampleScript/);
+  assert.equal((script.match(/-RepositoryArchitectureMismatchAction 'Skip'/g)||[]).length,1);
+  const gallery=withImages(build,parts,rows,{...skip,moduleSource:'gallery'});
+  assert.equal(gallery.code,'');
+  assert.match(gallery.issues.join(' '),/Local module/);
+  const broken=withImages(build,parts,[{...rows[0],status:'error'}],skip);
+  assert.equal(broken.code,'');
+  const typed=withImages(build,{wallpaper:{...imageParts.wallpaper,allowRegistryFallback:false}},brandRows,skip);
+  assert.deepEqual(Array.from(typed.issues),[]);
+  assert.doesNotMatch(typed.code,/RepositoryArchitectureMismatchAction/);
+ }
+ context.skipBase=skip;
+ const stage=evaluate("BuilderScopes.baseCode(skipBase,'stage')");
+ assert.match(stage,/-RepositoryArchitectureMismatchAction 'Skip'/);
+ assert.doesNotMatch(stage,/PSGallery|Install-Module|Install-PackageProvider/);
+ assert.doesNotMatch(evaluate("BuilderScopes.baseCode(skipBase,'prepare')"),/RepositoryArchitectureMismatchAction/);
+});
+
+// Load the complete Builder in its own realm. The older catalog also uses
+// components.js independently and must keep working without these editors.
+{
+ const ctx=vm.createContext({console,URL,TextEncoder,TextDecoder,Date,structuredClone});
+ for(const file of ['builders/apps','builders/core','builder/windows-settings','builder/shortcuts',
+   'builder/startup','builder/defender','builders/scopes','builders/components','builders/project-model',
+   'builder/workspace-code','builder/repository-engine','builder/project-file']){
+   const filename='site/'+file+'.js';
+   vm.runInContext(fs.readFileSync(path.join(root,filename),'utf8'),ctx,{filename});
+ }
+ const {B,D,W,P}=vm.runInContext('({B:BuilderComponents,D:Deployment,W:WorkspaceCode,P:DeploymentProject})',ctx);
+ const names={regional:'RegionalSettings',computername:'ComputerName',oobe:'OOBE',shortcuts:'Shortcut',
+   run:'Run',runonce:'RunOnce',tasks:'ScheduledTask',defender:'DefenderUpdate'};
+ const project=()=>{
+   const target='%ProgramFiles%\\Contoso\\Welcome.exe';
+   const parts={
+     updates:{scanOnly:true},
+     regional:{displayLanguage:'nl-NL',countryOrRegion:'BE',regionalFormat:'en-US',systemLocale:'fr-FR',
+       timeZone:'Tokyo Standard Time',inputLocale:['nl-NL']},
+     computername:{computerName:'LT-%SERIAL:LAST:6%',prompt:false},
+     oobe:{disableExpressSettings:true},
+     shortcuts:B.state('shortcuts',{}),run:B.state('run',{}),runonce:B.state('runonce',{}),tasks:B.state('tasks',{}),
+     defender:{checkOnly:false,maxAgeHours:24,timeoutSeconds:60,failOnError:true}
+   };
+   const links=parts.shortcuts.shortcuts;
+   Object.assign(links[0],{name:"Team's intranet",target:'https://intranet.example.org/'});
+   links.push({...links[0],name:'Welcome',target,location:'StartMenu'});
+   Object.assign(parts.run.runEntries[0],{name:'Welcome',target});
+   Object.assign(parts.runonce.runOnceEntries[0],{name:'Introduction',target,scope:'User',userSid:'S-1-5-21-1-2-3-1001'});
+   Object.assign(parts.tasks.scheduledTasks[0],{name:'Weekly briefing',target,trigger:'Weekly',time:'09:15',daysOfWeek:['Monday','Thursday']});
+   return {base:{},parts};
+ };
+ const adds=code=>Array.from(code.matchAll(/^[ \t]*Add-OSDStage(\w+)\b/gm),m=>m[1]);
+ const save=p=>P.serialize(p,'Managed deployment');
+ test('native editors save only editable settings, reopen with review details and export the same deployment',()=>{
+   for(const base of [{},{moduleSource:'local',modulePath:'Files\\OSDStage\\OSDStage.psd1',windowsPath:'D:\\'}]){
+     const initial={...project(),base};
+     const text=save(initial);
+     assert.doesNotMatch(text,/Get-Command|Add-OSDStage|requiresModule/);
+     const restored=P.open(text).project,review=P.review(restored);
+     for(const [type,name] of Object.entries(names)){
+       assert.equal(B.definitions[type].command,'Add-OSDStage'+name);
+       assert.deepEqual(structuredClone(restored.parts[type]),initial.parts[type]);
+       const item=review.find(x=>x.type===type);
+       assert(item?.editable&&item.detail&&!item.problem&&!item.pending,type);
+       assert.equal(item.detail,B.definitions[type].detail(initial.parts[type]));
+     }
+     for(const build of [D.build,W.build]){
+       const {code,issues}=build(initial);
+       assert.deepEqual(Array.from(issues),[]);
+       assert.equal(build(restored).code,code);
+       assert.deepEqual(adds(code),['DefenderUpdate','RegionalSettings','ComputerName','OOBE',
+         'Shortcut','Shortcut','Run','RunOnce','ScheduledTask','WindowsUpdate']);
+       const guard=code.slice(code.indexOf('Import-Module '),code.indexOf('Set-OSDStageConfiguration'));
+       for(const type of Object.keys(names))for(const c of B.commands(type,initial.parts[type])){
+         const check="Get-Command -Name 'OSDStage\\"+c.name+"' -ErrorAction Stop).Parameters.ContainsKey('";
+         for(const key of [...Object.keys(c.params),...base.windowsPath?['WindowsPath']:[]]){
+           assert.equal(guard.split(check+key+"')").length,2,c.name+' -'+key+' compatibility check');
+         }
+       }
+       const commands=code.slice(code.indexOf('Set-OSDStageConfiguration'));
+       for(const text of ["-ComputerName 'LT-%SERIAL:LAST:6%'","-CountryOrRegion 'BE'","-InputLocale @('nl-NL')",
+         "-Name 'Team''s intranet'","-IconSource 'Favicon'","-UserSid 'S-1-5-21-1-2-3-1001'",
+         "-DaysOfWeek @('Monday', 'Thursday')","-At '09:15'",'-MaxAgeHours 24','-TimeoutSeconds 60']){
+         assert(commands.includes(text),text);
+       }
+       assert.match(commands,/-DisableExpressSettings\b(?!:)/);
+       assert.match(commands,/-FailOnError\b(?!:)/);
+       assert.doesNotMatch(commands,/Invoke-WebRequest|Invoke-RestMethod/);
+     }
+   }
+ });
+ test('default Defender checks the command itself and check-only uses switches without an update timeout',()=>{
+   const defender=B.state('defender',{});
+   const sample={base:{},parts:{defender}};
+   for(const build of [D.build,W.build]){
+     const {code}=build(sample);
+     const guard=code.indexOf("$null = Get-Command -Name 'OSDStage\\Add-OSDStageDefenderUpdate' -ErrorAction Stop");
+     assert(guard>code.indexOf('Import-Module ')&&guard<code.indexOf('Set-OSDStageConfiguration'));
+     assert.match(code,/^ *Add-OSDStageDefenderUpdate\r?$/m);
+     const check=build({base:{},parts:{defender:{...defender,checkOnly:true,maxAgeHours:720},
+       computername:{computerName:'',prompt:true}}}).code;
+     assert.match(check,/^ *Add-OSDStageDefenderUpdate -CheckOnly -MaxAgeHours 720\r?$/m);
+     assert.match(check,/^ *Add-OSDStageComputerName -Prompt\r?$/m);
+     assert.doesNotMatch(check,/TimeoutSeconds|FailOnError/);
+     const legacy=build({...sample,base:{moduleSource:'gallery',moduleVersion:'1.0.0'}});
+     assert.equal(legacy.code,'');
+     assert.match(legacy.issues.join(' '),/module version/);
+   }
+ });
+ test('native editor errors block generation and invalid or extra project fields are rejected on import',()=>{
+   const change={
+     regional:s=>s.inputLocale=['de-DE'],
+     computername:s=>s.computerName='LT-%SERIAL:LAST:13%',
+     oobe:s=>s.disableExpressSettings='true',
+     shortcuts:s=>s.shortcuts[0].target='https://user:password@intranet.example.org/',
+     run:s=>s.runEntries.push({...s.runEntries[0],name:'WELCOME'}),
+     runonce:s=>s.runOnceEntries[0].userSid='',
+     tasks:s=>s.scheduledTasks[0].daysOfWeek=[],
+     defender:s=>s.timeoutSeconds=601
+   };
+   const text=save(project());
+   for(const [type,mutate] of Object.entries(change)){
+     const input=project().parts[type];
+     mutate(input);
+     assert(B.validate(type,input).length,type);
+     assert.throws(()=>B.generate(type,input),type);
+     for(const build of [D.build,W.build]){
+       const result=build({base:{},parts:{[type]:input}});
+       assert(result.issues.length&&!result.code,type);
+     }
+     for(const tamper of [mutate,s=>s.unexpected=true]){
+       const data=JSON.parse(text);
+       tamper(data.components.find(x=>x.id===type).settings);
+       assert.throws(()=>P.open(JSON.stringify(data)),type);
+     }
+   }
+ });
+}

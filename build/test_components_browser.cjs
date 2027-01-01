@@ -10,8 +10,13 @@ const browse = base + 'builder/#/browse';
 const commands = base + 'commands.html';
 const cards = '#workspace-items .workspace-card';
 const presets = new Map(registryPresets.map(preset => [preset.row.name, preset.id]));
-const cardCount = 34 + presets.size;
-const guideCount = 27 + presets.size;
+const previewGuides = new Map([
+  ['RegionalSettings','regional-settings'], ['ComputerName','computer-name'],
+  ['OOBE','oobe'], ['Shortcuts','shortcuts'], ['Run','run'], ['RunOnce','run-once'],
+  ['ScheduledTasks','scheduled-tasks'], ['DefenderUpdate','defender-update']
+]);
+const cardCount = 34 + presets.size + previewGuides.size;
+const guideCount = 27 + presets.size + previewGuides.size;
 const presetKeys = [...presets.keys()].map(id => 'Built-in:' + id).sort();
 const repositoryKeys = new Map([
   ['certificates','Certificate'], ['fonts','Font'], ['drivers','Driver'],
@@ -73,7 +78,7 @@ test('Every read-only card links to its guide, related commands and exact Builde
     groups.get(url.pathname).push({key, id:routeKey(key), url});
   }
   assert.equal(groups.size, guideCount);
-  for (const [id,slug] of presets) {
+  for (const [id,slug] of [...presets, ...previewGuides]) {
     const entries = groups.get(base.pathname + 'components/' + slug + '.html');
     assert.deepEqual(entries?.map(entry => entry.key), ['Built-in:' + id], slug);
   }
@@ -97,7 +102,16 @@ test('Every read-only card links to its guide, related commands and exact Builde
       await page.goto(url.href);
       const references = await page.locator('.component-commands a').evaluateAll(all => all.map(a => a.href));
       assert(references.length, 'No command links on ' + guide);
-      if (presets.has(id)) assert.deepEqual(references, [commands + '#Add-OSDStageRegistryValue'], key);
+      if (previewGuides.has(id)) {
+        // Unreleased commands link to the example in their own guide.
+        assert.deepEqual(references, [url.href + '#powershell-example'], key);
+        const command = await page.locator('.component-commands a').textContent();
+        const example = await page.locator('code[data-language="powershell"]').textContent();
+        assert(example.startsWith(command + ' '), id);
+        await page.locator('.component-commands a').click();
+        await page.waitForURL(references[0]);
+        await page.locator('#powershell-example').waitFor();
+      } else if (presets.has(id)) assert.deepEqual(references, [commands + '#Add-OSDStageRegistryValue'], key);
       else assert.deepEqual(new Set(references), expected.get(guide), guide);
 
       const open = page.locator('.guide-catalog a').filter({hasText:'Open in Builder'});
@@ -172,6 +186,7 @@ test('Catalog searches names, commands and tasks, including shared guides and pr
   await page.locator(cards).first().waitFor();
   assert.equal(await page.locator(cards).count(), cardCount);
   for (const [term, target] of [
+    ['Add-OSDStageShortcut', 'Shortcuts'], ['Add-OSDStageDefenderUpdate', 'DefenderUpdate'],
     ['WiFi', 'WiFiProfiles'], ['NET Desktop Runtime', 'DotNetDesktopRuntime'],
     ['Sync-OSDStageMicrosoft365Apps', 'Microsoft365Apps'], ['Start taskbar', 'Taskbar'],
     ['update drivers', 'WindowsUpdate'], ['SSO', 'AutoAcceptSsoPermission'], ['faststartup', 'HiberbootEnabled'],

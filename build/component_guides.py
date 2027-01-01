@@ -17,8 +17,161 @@ class Guide(NamedTuple):
     cards: tuple[str, ...]
 
 
-# Only navigation and short search descriptions live here. The article, command
-# help and examples come from the same reviewed module revision at build time.
+# New Builder components have examples, but no entry in the released module's
+# command reference. Keep their guides separate from the pinned Markdown sources.
+class PreviewGuide(NamedTuple):
+    command: str
+    options: str
+    example: str
+    verify: str
+
+
+PREVIEW_GUIDES = {
+    'regional-settings': PreviewGuide(
+        'Add-OSDStageRegionalSettings',
+        """<p>Set only the values you need. The time zone controls the clock. Country or region
+        sets the home location. Regional format controls dates, numbers and currency. System
+        locale applies to non-Unicode applications.</p>
+        <p>Choose a display language already installed in the Windows image. Select the automatic
+        keyboard option to follow that language, or choose up to 16 distinct language and keyboard
+        pairs. The first pair is the default.</p>
+        <p>For Windows Autopilot or device preparation, limit this component to the time zone.</p>""",
+        "Add-OSDStageRegionalSettings -TimeZone 'W. Europe Standard Time' -CountryOrRegion 'BE' "
+        "-RegionalFormat 'en-US' -SystemLocale 'fr-FR' -DisplayLanguage 'nl-NL' -InputLocale @('nl-NL')",
+        """Compare the country, display language and preferred keyboard at first sign-in and
+        after a restart. In this example, Dutch controls the keyboard even though the home
+        location is Belgium and the format is US English."""),
+    'computer-name': PreviewGuide(
+        'Add-OSDStageComputerName',
+        """<p>Select <strong>Ask in WinPE</strong> for an operator prompt, or enter a name or
+        template. The final name may contain up to 15 letters, digits and internal hyphens.
+        A name made up entirely of digits is invalid.</p>
+        <ul><li><code>%SERIAL%</code> keeps the last characters that fit after reserving the
+        fixed text and random digits.</li>
+        <li><code>%SERIAL:FIRST:6%</code> and <code>%SERIAL:LAST:6%</code> select six characters.
+        <code>%SERIAL:3-8%</code> takes positions 3 through 8 in the cleaned serial number.</li>
+        <li><code>%RAND:4%</code> adds four digits. A template can include one serial token and
+        one random token. Random digits do not guarantee a unique name.</li></ul>
+        <p>Use this option on devices outside Windows Autopilot and device preparation.</p>""",
+        "Add-OSDStageComputerName -ComputerName 'LT-%SERIAL:LAST:6%'",
+        """Try <code>DEMO004193HH</code> as the example serial. The result should be
+        <code>LT-4193HH</code>. Check the actual name in Settings after setup and a restart.
+        The example serial is only used in the editor."""),
+    'oobe': PreviewGuide(
+        'Add-OSDStageOOBE',
+        """<p>Select <strong>Turn off Windows Express settings</strong> to request
+        <code>ProtectYourPC</code> value <code>3</code> during the out-of-box experience.
+        Leave the component out to keep the image defaults.</p>
+        <p>This setting does not configure individual privacy policies. Use
+        <a href="oobe-updates.html">OOBE updates</a> for update timing and
+        <a href="regional-settings.html">Regional settings</a> for the keyboard and country.</p>
+        <p>Use this option on devices outside Windows Autopilot and device preparation.</p>""",
+        "Add-OSDStageOOBE -DisableExpressSettings",
+        """Record which privacy screens appear on a clean installation. Check the effective
+        privacy choices after sign-in. Account setup and Windows update screens can still appear."""),
+    'shortcuts': PreviewGuide(
+        'Add-OSDStageShortcut',
+        """<p>Choose <strong>Desktop</strong> or <strong>Start menu</strong>. Both locations
+        are shared by all users. Start menu entries appear in the program list. To pin an app,
+        see <a href="desktop-settings.html">Start menu and taskbar</a>.</p>
+        <p>Enter a unique name for the location without a file extension. A local or UNC path
+        creates a <code>.lnk</code> shortcut. Enter arguments, a working directory, a description
+        and a window style separately. The application or file must exist on the device or share.</p>
+        <p>An HTTP or HTTPS address creates a <code>.url</code> shortcut for the default browser.
+        The Builder does not visit the address.</p>
+        <ul><li><strong>Website favicon</strong> requests the icon during deployment. The browser
+        icon is the fallback when the site is unavailable.</li>
+        <li><strong>Custom icon</strong> uses a local ICO, DLL or EXE accessible to all users.
+        For DLL and EXE files, select an icon index starting at zero.</li>
+        <li><strong>Default browser icon</strong> skips website icon retrieval.</li></ul>""",
+        "Add-OSDStageShortcut -Name 'Intranet' -TargetPath 'https://intranet.example.com/' "
+        "-Location 'Desktop' -IconSource 'Favicon'",
+        """Replace the example address with your intranet address. Check the shortcut from a
+        second account and confirm that it opens in that account’s default browser. Test the
+        fallback icon while offline."""),
+    'run': PreviewGuide(
+        'Add-OSDStageRun',
+        """<p>Choose <strong>All users</strong> for every interactive sign-in, or
+        <strong>Specific user profile</strong> and supply the existing account’s SID.
+        Use a unique entry name within each scope.</p>
+        <p>Enter the local path of an installed application and put its options in
+        <strong>Arguments</strong>. The quoted path and options together must fit within
+        260 characters. Credentials would be visible in saved projects and scripts.</p>
+        <p>For a single launch, see <a href="run-once.html">RunOnce</a>. For a delay
+        or a calendar schedule, see <a href="scheduled-tasks.html">Scheduled tasks</a>.</p>""",
+        r"Add-OSDStageRun -Name 'Contoso tray' -Scope 'Machine' -Target '%ProgramFiles%\Contoso\Tray.exe'",
+        """Replace the example path with an installed app. Sign in twice with a test account
+        and check that the app opens each time. For a profile-specific entry, check that a
+        second account is unaffected."""),
+    'run-once': PreviewGuide(
+        'Add-OSDStageRunOnce',
+        """<p>Choose <strong>First administrator after restart</strong> for the device or
+        <strong>Specific user profile</strong> for a single existing account. A profile
+        requires the account SID.</p>
+        <p>Use a unique entry name and a local application path. Keep arguments separate and
+        omit secrets. The quoted path and arguments must fit within 260 characters.</p>
+        <p>Windows removes the entry before launch. A failed launch does not automatically retry.
+        Use <a href="run.html">Run</a> for every sign-in or
+        <a href="scheduled-tasks.html">Scheduled tasks</a> for a delayed launch.</p>""",
+        r"Add-OSDStageRunOnce -Name 'Welcome' -Scope 'Machine' -Target '%ProgramFiles%\Contoso\Welcome.exe'",
+        """Use an installed test app. Restart and sign in as an administrator. Confirm that the
+        app opens once and stays closed at the next sign-in. Check the app’s own result
+        separately from the removal of the entry."""),
+    'scheduled-tasks': PreviewGuide(
+        'Add-OSDStageScheduledTask',
+        """<p>Give each task a unique name. Enter a local application path, optional arguments
+        and, if needed, a working directory. Keep credentials out of the project.</p>
+        <ul><li><strong>At startup</strong> runs before sign-in. Choose every startup or
+        once per device.</li>
+        <li><strong>At sign-in</strong> supports every sign-in, once per user or once per
+        device. Both event triggers allow a delay of 0 to 86400 seconds.</li>
+        <li><strong>Once</strong> requires a local date and time. <strong>Daily</strong>
+        requires a time. <strong>Weekly</strong> also requires one or more weekdays.</li></ul>
+        <p>Use <a href="run.html">Run</a> when the application only needs to open on each sign-in.</p>""",
+        r"Add-OSDStageScheduledTask -Name 'Welcome' -Trigger 'AtLogon' -Policy 'OncePerUser' "
+        r"-DelaySeconds 30 -Target '%ProgramFiles%\Contoso\Welcome.exe'",
+        """Check the trigger and last result in Task Scheduler. With the example policy, sign in
+        twice as one user and once as another. After the delay, each account should see the
+        installed app once."""),
+    'defender-update': PreviewGuide(
+        'Add-OSDStageDefenderUpdate',
+        """<p>Use this component for Microsoft Defender security intelligence. Choose
+        <strong>Check only</strong> to inspect the installed intelligence without downloading
+        anything. Update mode uses Windows Update as the only source.</p>
+        <p><strong>Maximum age</strong> is a freshness threshold in hours, from 0 to 720.
+        For example, a 24-hour limit lets update mode skip a download when the installed
+        intelligence is only six hours old. Check mode reports older intelligence as out of date.
+        Zero disables the age limit and lets update mode always request an update when online.</p>
+        <p>Update mode accepts a timeout of 15 to 600 seconds. The default is 120 seconds.
+        <strong>Fail deployment on error</strong> turns a Defender error into a deployment
+        failure. It is off by default. An offline device always skips the update and continues.</p>
+        <p>Review the separate <a href="windows-update.html">Windows Update</a> component
+        for broader servicing at the end of SetupComplete. This Defender check is intended
+        to run before other components, so it reports the starting state.</p>""",
+        "Add-OSDStageDefenderUpdate -CheckOnly -MaxAgeHours 24",
+        """Compare the security intelligence version and update time in Windows Security.
+        Check mode should leave the version unchanged. Test update mode without a network
+        connection and confirm that deployment continues."""),
+}
+
+
+def preview_content(preview):
+    headings = [('builder-settings', 'Builder options'), ('powershell-example', 'PowerShell example'),
+                ('verification', 'What to check')]
+    body = f"""
+        <p><strong>Preview.</strong> You can edit and export these settings in the Builder.
+        The released module does not include this command.</p>
+        <h2 id="builder-settings">Builder options</h2>
+        {preview.options}
+        <h2 id="powershell-example">PowerShell example</h2>
+        <div class="code-block"><div class="code-heading"><span>PowerShell</span>
+          <button class="copy-code" type="button" hidden>Copy</button></div>
+          <pre><code data-language="powershell">{escape(preview.example, quote=False)}</code></pre></div>
+        <h2 id="verification">What to check</h2>
+        <p>{preview.verify}</p>"""
+    return body, headings
+
+
 GROUPS = {
     'Apps and runtimes': [
         Guide('7zip', '7-Zip', 'Choose the installer architecture and prepare the USB cache.', '7zip', ('7Zip',)),
@@ -35,6 +188,13 @@ GROUPS = {
         Guide('zoom-workplace', 'Zoom Workplace', 'Choose a Zoom installer and prepare the download cache.', 'zoom', ('ZoomWorkplace',)),
     ],
     'Device settings': [
+        Guide('computer-name', 'Computer name', 'Choose a name, build a template from a serial number or prompt in WinPE.', 'computername', ('ComputerName',)),
+        Guide('oobe', 'OOBE', 'Turn off Windows Express settings during initial setup.', 'oobe', ('OOBE',)),
+        Guide('regional-settings', 'Regional settings', 'Choose a time zone, country, format, languages and keyboard layouts.', 'regional', ('RegionalSettings',)),
+        Guide('run', 'Run', 'Open an installed app at every sign-in.', 'run', ('Run',)),
+        Guide('run-once', 'RunOnce', 'Open an installed app once for a profile or the first administrator after restart.', 'runonce', ('RunOnce',)),
+        Guide('scheduled-tasks', 'Scheduled tasks', 'Schedule a local application at startup, at sign-in or by date and time.', 'tasks', ('ScheduledTasks',)),
+        Guide('shortcuts', 'Shortcuts', 'Create desktop or Start menu shortcuts for all users, including URLs and website favicons.', 'shortcuts', ('Shortcuts',)),
         Guide('default-associations', 'Default associations', 'Set initial apps for file types and protocols, including the browser and PDF reader.', 'associations', ('DefaultAssociations',)),
         Guide('environment-variables', 'Environment variables', 'Set machine variables or extend PATH with additional directories.', 'variables', ('EnvironmentVariables', 'ExtendPath')),
         Guide('file-system', 'Files and folders', 'Copy, create or remove files and directories on the target device.', 'filesystem', ('Files', 'Folders')),
@@ -45,6 +205,7 @@ GROUPS = {
         Guide('services', 'Windows services', 'Set the startup type and state of an existing service.', 'services', ('Services',)),
     ],
     'Windows servicing': [
+        Guide('defender-update', 'Microsoft Defender Update', 'Check Microsoft Defender security intelligence or refresh it through Windows Update.', 'defender', ('DefenderUpdate',)),
         Guide('windows-capabilities', 'Windows capabilities', 'Add or remove Features on Demand and check the source requirements.', 'capabilities', ('WindowsCapabilities',)),
         Guide('windows-inbox-cleanup', 'Windows Inbox App Cleanup', 'Inspect or remove the inbox apps selected for cleanup.', 'inboxcleanup', ('WindowsInboxCleanup',)),
         Guide('windows-features', 'Windows optional features', 'Enable or disable optional features by name.', 'windowsfeatures', ('WindowsFeatures',)),
@@ -57,7 +218,8 @@ GROUPS = {
     ],
 }
 GUIDES = [guide for group in GROUPS.values() for guide in group]
-ROUTES = {guide.slug + '.md': 'components/' + guide.slug + '.html' for guide in GUIDES}
+ROUTES = {guide.slug + '.md': 'components/' + guide.slug + '.html' for guide in GUIDES
+          if guide.slug not in PREVIEW_GUIDES}
 BY_CARD = {card: guide for guide in GUIDES for card in guide.cards}
 # Commands that span several cards or don't have a dedicated catalog filter.
 RELATED = {
@@ -102,10 +264,16 @@ def article(guide, category, commands, body, headings, preset=None):
     if preset and preset.get('policyUrl'):
         source_url = preset['policyUrl']
         source_label = 'Microsoft policy reference'
+    preview = guide.slug in PREVIEW_GUIDES
+    source_link = '' if preview else f'<a class="text-link" href="{escape(source_url)}">{source_label}</a>'
     related = ('<a class="text-link" href="oobe-updates.html#update-timing">Compare update stages</a>'
                if guide.slug == 'windows-update' else '')
-    links = ''.join(f'<a href="../commands.html#{name}"><code>{name.replace("OSDStage", "OSDStage<wbr>")}</code></a>'
-                    for name in commands)
+    def command_link(name):
+        target = '#powershell-example' if preview else '../commands.html#' + name
+        label = escape(name).replace('OSDStage', 'OSDStage<wbr>')
+        return f'<a href="{escape(target)}"><code>{label}</code></a>'
+
+    links = ''.join(command_link(name) for name in commands)
     toc = ''.join(f'<a href="#{escape(key)}">{escape(label)}</a>' for key, label in headings)
     return f'''
     <div class="component-heading">
@@ -125,7 +293,7 @@ def article(guide, category, commands, body, headings, preset=None):
         <nav class="documentation-links" aria-label="Related resources">
           {related}
           <a class="text-link" href="../troubleshooting.html">Troubleshooting</a>
-          <a class="text-link" href="{escape(source_url)}">{source_label}</a>
+          {source_link}
         </nav>
       </aside>
       <article class="component-article" id="overview">
@@ -163,11 +331,19 @@ def build_guides(root, out):
         fallback.append(f'<h2>{escape(group)}</h2><ul>')
         for guide in guides:
             preset = presets.get(guide.slug)
-            commands = ['Add-OSDStageRegistryValue'] if preset else reference[guide]
+            preview = PREVIEW_GUIDES.get(guide.slug)
+            if preview:
+                commands = [preview.command]
+                body, headings = preview_content(preview)
+            elif preset:
+                commands = ['Add-OSDStageRegistryValue']
+                body, headings = preset_content(preset)
+            else:
+                commands = reference[guide]
+                body, headings = docs[guide.slug + '.md']
             icon = 'metadata/icons/' + guide.icon + '.svg'
             if not commands or not ((root / icon).is_file() or (out / icon).is_file()):
                 raise ValueError(f'Missing command or icon for {guide.slug}')
-            body, headings = preset_content(preset) if preset else docs[guide.slug + '.md']
             page = (header.replace('component-index', 'component-page')
                     .replace('Component guides · OSDStage', escape(guide.title) + ' · OSDStage'))
             page = re.sub(r'<meta name="description" content="[^"]+">',

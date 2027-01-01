@@ -9,7 +9,7 @@ import struct
 import unittest
 from urllib.parse import urlsplit, unquote
 from build_pages import ROOT, OUT, build, preview_title
-from component_guides import GUIDES
+from component_guides import GUIDES, PREVIEW_GUIDES, ROUTES
 from preset_guides import read_presets
 
 class Document(HTMLParser):
@@ -258,9 +258,11 @@ class PagesTests(unittest.TestCase):
 
     def test_component_guides_match_source_examples_and_catalog(self):
         index = self.docs[OUT / 'components/index.html']
-        self.assertEqual(len(COMPONENTS), 27)
+        self.assertEqual(len(ROUTES), 27)
+        self.assertEqual(len(PREVIEW_GUIDES), 8)
+        self.assertEqual(len(COMPONENTS), 27 + len(PREVIEW_GUIDES))
         cards = [key for guide in GUIDES for key in guide.cards]
-        self.assertEqual(len(cards), 34)
+        self.assertEqual(len(cards), 34 + len(PREVIEW_GUIDES))
         self.assertEqual(len(set(cards)), len(cards))
         for page in ['commands.html', 'guides.html']:
             self.assertIn('builder/#/browse', self.docs[OUT / page].links)
@@ -277,12 +279,23 @@ class PagesTests(unittest.TestCase):
                 self.assertIn('Back to catalog', html)
                 if len(guide.cards) > 1:
                     self.assertEqual(re.findall(r'<option value="([A-Za-z0-9]+)">', html), list(guide.cards))
-                self.assertTrue(any(link.startswith('../commands.html#') for link in links))
                 self.assertIn('class="component-toc"', html)
                 self.assertIn('class="component-commands"', html)
                 self.assertNotIn('<!-- guides -->', html)
-                source = (ROOT / 'docs' / (guide.slug + '.md')).read_text(encoding='utf-8-sig')
-                original = [(lang, code) for _, lang, code in re.findall(r'^(```|~~~)(\w+)\n(.*?)\n\1$', source, re.M | re.S)]
+                preview = PREVIEW_GUIDES.get(guide.slug)
+                reference_links = [link for link in links if link.startswith('../commands.html#')]
+                if preview:
+                    self.assertFalse(reference_links)
+                    self.assertNotIn(f'/docs/{guide.slug}.md', html)
+                    self.assertIn('#powershell-example', links)
+                    self.assertIn('powershell-example', self.docs[page].ids)
+                    self.assertIn('released module does not include this command', html)
+                    self.assertTrue(preview.example.startswith(preview.command + ' '))
+                    original = [('powershell', preview.example)]
+                else:
+                    self.assertTrue(reference_links)
+                    source = (ROOT / 'docs' / (guide.slug + '.md')).read_text(encoding='utf-8-sig')
+                    original = [(lang, code) for _, lang, code in re.findall(r'^(```|~~~)(\w+)\n(.*?)\n\1$', source, re.M | re.S)]
                 actual = re.findall(r'<pre><code data-language="(\w+)">(.*?)</code></pre>', html, re.S)
                 self.assertEqual([(lang, unescape(code)) for lang, code in actual], original)
 

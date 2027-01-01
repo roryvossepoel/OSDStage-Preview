@@ -3,6 +3,7 @@ function mountComponent(type,draft){
 const $=id=>document.getElementById(id),escapeHTML=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const definition=Object.hasOwn(BuilderComponents.definitions,type)?BuilderComponents.definitions[type]:null;
 let state={...BuilderCore.defaults(),repositoryIds:'',repositorySkipRefresh:false,...clone(project.parts[type] || {}),...clone(draft||{})},associationMode=state.associationInlineXml?'inline':state.associationXml?'xml':'rules';
+if(definition?.native)state=BuilderComponents.state(type,{...project.parts[type],...draft});
 if(definition?.imageCommand){
  state.allowRegistryFallback=project.parts[type]?.allowRegistryFallback===true&&state.repositoryIds===project.parts[type].repositoryIds;
 }
@@ -43,12 +44,13 @@ const desktopModes={
  taskbar:!state.taskbarEnabled?'none':state.taskbarPins.length?'pins':'empty'
 };
 const knownClasses=BuilderCore.knownDriverClasses;
-const savedClasses=BuilderCore.driverClassList(state.driverClasses);
+const savedClasses=BuilderCore.driverClassList(state.driverClasses||'');
 let selectedClasses=knownClasses.filter(c=>savedClasses.some(x=>x.toLowerCase()===c.toLowerCase()));
 let customClasses=savedClasses.filter(c=>!knownClasses.some(x=>x.toLowerCase()===c.toLowerCase())).join('\n');
 if(type==='updates')state.driverClassMode=BuilderCore.driverClassMode(state);
 function syncDriverClasses(){state.driverClasses=BuilderCore.driverClassList([...selectedClasses,customClasses].join('\n')).join('\n');}
 function clearDriverClasses(){selectedClasses=[];customClasses='';state.driverClasses='';}
+let edited=false;
 function draftForCommit(){
  // PATH-only configurations do not require a dummy variable.
  if(type==='variables'&&state.variables.length===1){
@@ -310,6 +312,7 @@ function updatesForm(){
  return body+'<div class="component-short-number">'+simpleNumber('Timeout (minutes)','updateTimeout','updateTimeout',5,180,'Timeout per scan, download batch or individual update installation. Range: 5–180 minutes. Servicing may need longer to cancel safely. Default: 30 minutes.')+'</div>';
 }
 function form(){
+ if(definition.native)return definition.form(state);
  if(definition.imageCommand){
   const packages=(appPicker?.catalogRows||[]).filter(r=>r.type===definition.repositoryType&&r.status==='ready'&&r.verified===true&&!r.blocked);
   return '<label class="field">Package ID<select data-field="repositoryIds" aria-label="Package ID"><option value="">Choose a package</option>'+
@@ -343,6 +346,19 @@ function render(){
  if(documentation){documentation.href=BuilderComponents.documentationUrl(type);documentation.hidden=false;}
  FoundationHelp.close();
  $('component-form').innerHTML=form()+(['variables','path','filesystem','files','folders','services','desktop','startmenu','taskbar','associations','updates'].includes(type)?listFeedback('settings-input-message'):'');
+ if(definition.native){
+  const root=$('component-form');
+  if(!root.dataset.trackEdits){
+   root.dataset.trackEdits='true';
+   const markEdited=()=>{edited=true;};
+   root.addEventListener('input',markEdited,true);
+   root.addEventListener('change',markEdited,true);
+  }
+  definition.mount(root,state,render,updateOutput);
+  FoundationHelp.mount(root);
+  updateOutput();
+  return;
+ }
  if(['desktop','startmenu','updates'].includes(type)&&BuilderCore.isLegacyGallery(project.base)){
   $('component-form').insertAdjacentHTML('beforeend','<p id="component-module-note" class="component-caption" hidden>The selected module version does not support this option. Choose Current in Foundation or select a compatible version.</p>');
  }
@@ -495,6 +511,8 @@ function updateOutput(){
    (type==='associations'&&!state.associationXml&&!state.associationInlineXml&&state.associations.every(r=>!r.identifiers&&!r.progId&&!r.appName));
   const visibleErrors=untouched?[]:errors.filter(e=>e.message!=='Add at least one configuration item.');
   $('settings-input-message').textContent=[...new Set(visibleErrors.map(e=>e.message))].join(' ');
+  $('component-errors').textContent='';
+ }else if(definition.native&&!edited){
   $('component-errors').textContent='';
  }else $('component-errors').innerHTML=errors.length?'<div class="validation">'+errors.map(e=>'<p>'+escapeHTML(e.message)+'</p>').join('')+'</div>':'';
  $('commit').textContent=project.parts[type]?'Save changes':'Add to deployment';

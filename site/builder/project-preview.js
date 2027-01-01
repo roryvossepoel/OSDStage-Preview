@@ -258,6 +258,12 @@ function renderReview() {
   if(BuilderCore.hasInlineWifiPassword(BuilderComponents.state('wifi',project.parts.wifi||{}))){
     feedback.append(byId('review-wifi-warning').content.cloneNode(true));
   }
+  if(Object.keys(project.parts).some(key=>BuilderComponents.definitions[key]?.native)){
+    const info=document.createElement('p');
+    info.className='component-caption';
+    info.textContent='Some selected commands are unavailable in the released OSDStage module. The script checks compatibility before staging.';
+    feedback.append(info);
+  }
   BuilderCodeView.render(byId('review-code'), out.code);
   byId('copy-script').onclick = async () => {
     try {

@@ -9,6 +9,8 @@ const DeploymentProject = (() => {
   const formats=new Map([[1,upgradeV1],[2,readV2],[3,readV3]]);
   const baseFields=['moduleSource','moduleVersion','modulePath','cache','windowsPath','final','cleanup',
     'preventSleep','logDirectory','resultDirectory','logPath','resultPath'];
+  // Older projects have no action. Keep the original file shape for the default.
+  const actionField='repositoryArchitectureMismatchAction';
   const officeFields=['officeMode','officeFallback','officeXmlPath','officeVersion','officeRemoveMsi','officeAcceptEula',
     'officeFileFormat','officeExtraLanguages','officeDevice','officeUpdates','officeArchitecture','officeAddonLanguage',
     'officeChannel','officeProduct','officeLanguages','officeShared','officeVisio','officeProject','officeExclude'];
@@ -18,6 +20,7 @@ const DeploymentProject = (() => {
   // A new control must not silently change the meaning of an existing file.
   // Keep the reader for each released format and migrate new options explicitly.
   const componentFields={
+    ...Object.fromEntries(Object.entries(B.definitions).filter(([,d])=>d.native).map(([key,d])=>[key,d.keys])),
     wifi:['wifi','wifiMode','wifiPath','wifiSSID','wifiSecurity','wifiConnection','wifiHidden','wifiProfileName','wifiPasswordMode'],
     'fast-startup':['registry'],'windows-sso':['registry'],'first-sign-in':['registry'],
     'verbose-status':['registry'],'long-paths':['registry'],
@@ -131,6 +134,11 @@ const DeploymentProject = (() => {
     requireValue(Object.hasOwn(componentFields,id)&&Object.hasOwn(B.definitions,id)&&!B.definitions[id].legacy,'This Builder cannot restore one of the components. Nothing was removed.');
     const title=D.title(id);
     shape(data,componentFields[id],title);
+    if(B.definitions[id].native){
+      const issues=B.validate(id,data);
+      requireValue(!issues.length,title+' · '+issues.map(e=>e.message).join(' '));
+      return pick(data,B.definitions[id].keys);
+    }
     // Validate the pin list independently of the retired policy. Preserve the
     // original mode until the user explicitly opts into initial pins.
     const enforced=id==='taskbar'&&data.taskbarPinMode==='Enforced';
@@ -215,8 +223,9 @@ const DeploymentProject = (() => {
     // Omit the opt-in flag when off so existing projects still open in older Builders.
     const foundation=pick(base,baseFields);
     if(base.disableShiftF10)foundation.disableShiftF10=true;
-    return {format,schemaVersion:2,name,foundation,
-      catalogRequired:!!project.reconnectCatalog||base.source!=='builtin'||hasPackages(parts),components};
+    const catalogRequired=!!project.reconnectCatalog||base.source!=='builtin'||hasPackages(parts);
+    if(catalogRequired&&base[actionField]==='Skip')foundation[actionField]='Skip';
+    return {format,schemaVersion:2,name,foundation,catalogRequired,components};
   }
   function hasPackages(parts){
     return !!parts.apps?.repoSelected?.length||Object.keys(parts).some(id=>B.isRepository(id));
@@ -305,7 +314,8 @@ const DeploymentProject = (() => {
     const data=parse(text),file=formats.get(data.schemaVersion)(data);
     const migrated=data.schemaVersion!==file.schemaVersion,recorded=Object.hasOwn(file,'packages');
     const {disableShiftF10=false,...foundation}=file.foundation||{};
-    shape(foundation,baseFields,'Foundation');
+    const hasAction=file.catalogRequired&&Object.hasOwn(foundation,actionField);
+    shape(foundation,hasAction?[...baseFields,actionField]:baseFields,'Foundation');
     requireValue(typeof disableShiftF10==='boolean'&&(!disableShiftF10||S.canDisableShiftF10(foundation.final)),
       'Invalid Shift+F10 setting. Choose Reboot or Shutdown to disable Shift+F10.');
     const base=S.baseState({...C.importSettings({schemaVersion:2,...foundation},APPS),disableShiftF10});

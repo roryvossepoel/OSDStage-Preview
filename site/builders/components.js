@@ -18,7 +18,19 @@ const BuilderComponents=(()=>{
  function inboxPackages(input){
   return input.inboxMode==='preset'||input.inboxMode===undefined?[...tested13]:parseInboxPackages(input.inboxRemove);
  }
+ // Each editor owns its typed data, validation, UI and command descriptors.
+ const settings={
+  ...(typeof WindowsSettings!=='undefined'?WindowsSettings:{}),
+  ...(typeof ShortcutSettings!=='undefined'?ShortcutSettings:{}),
+  ...(typeof StartupSettings!=='undefined'?StartupSettings:{}),
+  ...(typeof DefenderSettings!=='undefined'?DefenderSettings:{})
+ };
+ const articles={regional:'regional-settings',computername:'computer-name',oobe:'oobe',shortcuts:'shortcuts',run:'run',runonce:'run-once',tasks:'scheduled-tasks',defender:'defender-update'};
  const definitions={
+  ...Object.fromEntries(Object.entries(settings).map(([key,d])=>[key,{
+    ...d,native:true,keys:Object.keys(d.defaults),documentation:articles[key]+'.md',
+    command:'Add-OSDStage'+({shortcuts:'Shortcut',tasks:'ScheduledTask'}[key]||d.builderId)
+  }])),
   wifi:{documentation:'wifi-staging.md',title:'Wi-Fi profiles',icon:'wifi',catalogId:'WiFiProfiles',description:'Configure Wi-Fi profiles before OOBE.',keys:['wifi','wifiMode','wifiPath','wifiSSID','wifiSecurity','wifiConnection','wifiHidden','wifiProfileName','wifiPasswordMode','wifiPassword']},
   ...Object.fromEntries(C.registryPresets.map(preset=>[preset.id,{
    documentation:'registry-staging.md',title:preset.title,icon:preset.id,builderId:preset.row.name,
@@ -48,6 +60,8 @@ const BuilderComponents=(()=>{
  };
  function state(type,input){
   if(!Object.hasOwn(definitions,type))throw Error('Unknown configuration builder.');
+  const d=definitions[type];
+  if(d.native)return structuredClone(Object.fromEntries(d.keys.map(k=>[k,Object.hasOwn(input,k)?input[k]:d.defaults[k]])));
   const s={...C.defaults(),repositoryIds:'',repositorySkipRefresh:false};
   if(definitions[type].imageCommand)s.allowRegistryFallback=false;
   for(const k of definitions[type].keys)if(Object.hasOwn(input,k))s[k]=input[k];
@@ -75,6 +89,8 @@ const BuilderComponents=(()=>{
   return matches.length===1&&matches[0].status==='ready'&&matches[0].verified===true&&!matches[0].blocked&&matches[0].type===definitions[type]?.repositoryType;
  }
  function validate(type,input,parts={}){
+  const d=definitions[type];
+  if(d?.native)return d.validate(state(type,input)).map(message=>({step:3,message}));
   const s=state(type,input),e=C.validate(s,[]).map(x=>x.message==='Select at least one app, update or setting.'?{step:3,message:'Add at least one configuration item.'}:x);
   const add=message=>e.push({step:3,message});
   const preset=definitions[type].preset;
@@ -120,6 +136,12 @@ const BuilderComponents=(()=>{
  }
  function commands(type,input){
   const s=state(type,input);
+  const d=definitions[type];
+  if(d.native)return d.commands(s).map(c=>{
+    const safe=v=>typeof v==='string'||typeof v==='boolean'||Number.isFinite(v)||Array.isArray(v)&&v.every(item=>typeof item==='string');
+    if(c.name!==d.command||!Object.values(c.params).every(safe))throw Error('Invalid '+d.title+' parameters.');
+    return {...c,dest:true,requiresModule:true};
+  });
   if(!isRepository(type,s))return C.commands(s,[],'stage');
   if(definitions[type].imageCommand){
    const errors=validate(type,input);

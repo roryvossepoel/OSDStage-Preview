@@ -31,7 +31,7 @@ const Workspace = (() => {
   let source='', rows=[], metadata=[], candidate=null, controller=null, busy=false, trigger=null, disconnectTrigger=null;
   const guideIndex=JSON.parse($('guide-index')?.textContent || '{}');
   // Keep the entire default catalog visible. Paginate larger connected repositories.
-  const pageSize=Math.max(40,Object.keys(guideIndex).length);
+  const pageSize=Math.max(49,Object.keys(guideIndex).length);
   let catalogCategory='all', catalogSource='all', catalogArchitecture='', limit=pageSize, displayed=[];
   let linkedComponent='', exactLink=false;
   const normalizeSearch=value=>value.toLowerCase().replace(/[^a-z0-9+]/g,'');
@@ -113,6 +113,7 @@ const Workspace = (() => {
   }
   function configured(value){
     const base=BuilderScopes.baseState(project.base||{});
+    if(!value)base.repositoryArchitectureMismatchAction='Fail';
     return {...base,enableBuiltIns:true,source:value?'both':'builtin',catalog:value};
   }
   function removals(value){return sourceRemovals(configured(value));}
@@ -399,6 +400,12 @@ const Workspace = (() => {
       description:d.description,packageId:'RegistrySettings'
     }));
     items.splice(registry<0?items.length:registry,0,...settings);
+    for(const [route,d] of definitions.filter(([,d])=>d.native)){
+      items.push({id:d.builderId,packageId:d.builderId,name:d.title,source:'Built-in',type:'Configuration',
+        route,arch:['x64','arm64'],vendor:'OSDStage',icon:BuilderComponents.iconUrl(route),command:d.command,
+        keywords:({oobe:'privacy ProtectYourPC',regional:'country language locale time zone keyboard',computername:'hostname device name random serial',shortcuts:'URL link favicon',tasks:'logon startup schedule',defender:'definitions antivirus security intelligence'})[route],
+        docs:BuilderComponents.documentationUrl(route),description:d.description,app:false});
+    }
     return items;
   }
   function repositoryPlaceholders(){
@@ -643,6 +650,10 @@ const Workspace = (() => {
     $('catalog-primary-title').textContent=connected?'Use built-in and custom content':'Use built-in content';
     $('catalog-primary-detail').textContent=connected?'In the next step, you can combine built-in components with packages from your catalog. Select “Your catalog” in the source filter to see only your packages.':'In the next step, you can select apps such as Microsoft 365 Apps and Company Portal, configure Windows SSO consent and include Windows Update.';
     $('catalog-optional').hidden=connected||!!project.reconnectCatalog;
+    $('repository-architecture').hidden=!connected;
+    const action=project.base?.repositoryArchitectureMismatchAction||'Fail';
+    $('repository-architecture-action').value=action;
+    $('repository-architecture-preview').hidden=action!=='Skip'||project.base?.moduleSource==='local';
     for(const id of ['foundation-connect','catalog-connect']){
       const button=$(id);
       button.textContent=connected?'Disconnect catalog':'Connect catalog';
@@ -700,6 +711,9 @@ const Workspace = (() => {
     $('workspace-disconnect-cancel').onclick=()=>confirmDialog.close();
     $('workspace-disconnect-accept').onclick=()=>{disconnectNow();confirmDialog.close();};
     confirmDialog.onclose=()=>{disconnectTrigger?.focus({preventScroll:true});disconnectTrigger=null;};
+    $('repository-architecture-action').onchange=e=>{
+      if(source)commit('base',{...project.base,repositoryArchitectureMismatchAction:e.target.value});
+    };
     $('repository-continue').onclick=()=>{
       repositoryConfirmed=true;
       location.hash=link('home');
