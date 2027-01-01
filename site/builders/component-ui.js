@@ -289,17 +289,16 @@ function associationsForm(){
   simpleText('ProgId',id+'-progid',p+'.progId','ChromeHTML','Enter the exact registered Windows handler ID. Verify it against the installed application version. Apps must be installed before this configuration runs.')+
   simpleText('Application name',id+'-appname',p+'.appName','Google Chrome'));
 }
-function definitionSummary(){
+function updateDefinitions(){
  return state.scanOnly
    ? 'The scan includes eligible Microsoft Defender definitions. Nothing is installed.'
-   : 'Windows Update installs eligible Microsoft Defender definitions by default.';
+   : 'Eligible Microsoft Defender definitions are included by default.';
 }
 function updatesForm(){
  const mode=state.driverClassMode;
  let body=helpField('Action','updates-action','<select id="updates-action"><option value="install"'+(!state.scanOnly?' selected':'')+'>Install updates</option><option value="scan"'+(state.scanOnly?' selected':'')+'>Scan only</option></select>','Install eligible quality, security and definition updates, or scan without downloading/installing updates. Feature upgrades and previews are excluded by the selection policy. Windows Update runs last during SetupComplete and requires network access. No restart is requested.');
  body+='<p class="component-caption">This step runs at the end of SetupComplete. To allow critical updates later during OOBE, also set <strong>OOBE updates</strong> to <strong>Yes</strong>.</p>';
- body+='<div class="update-definitions"><span id="updates-definitions" role="status">'+definitionSummary()+'</span>'+
-   (document.getElementById('defender-lab')?'<button type="button" class="defender-link" data-defender-lab aria-haspopup="dialog" aria-controls="defender-lab">Test the separate Defender step</button>':'')+'</div>';
+ body+='<p id="updates-definitions" role="status" class="component-caption">'+updateDefinitions()+'</p>';
  body+=helpCheck('Include drivers and firmware','drivers','updates-drivers','Include eligible driver and firmware offers from the configured Windows Update source. Driver opt-in can include optional drivers; class filtering cannot guarantee that other drivers contain no embedded firmware logic.');
  if(state.drivers){
   body+=simpleSelect('Driver selection','driverClassMode','driverClassMode',[['all','All driver classes'],['include','Include selected classes'],['exclude','Exclude selected classes']],'Include limits drivers to the selected classes. Exclude allows all other eligible classes, including future ones. Select at least one class for either filter.');
@@ -415,7 +414,7 @@ function render(){
  });
  if($('updates-action'))$('updates-action').onchange=e=>{
   state.scanOnly=e.target.value==='scan';
-  $('updates-definitions').textContent=definitionSummary();
+  $('updates-definitions').textContent=updateDefinitions();
   updateOutput();
  };
  $('component-form').querySelectorAll('[data-driver-class]').forEach(el=>el.onchange=()=>{

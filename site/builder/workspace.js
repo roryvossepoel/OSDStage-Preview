@@ -63,7 +63,7 @@ const Workspace = (() => {
     "DesktopSettings": "Configure Start menu and taskbar pins",
     "DefaultAssociations": "Set default apps for files and protocols",
     "RegistrySettings": "Configure machine registry keys and values",
-    "WindowsUpdate": "Includes eligible Microsoft Defender definitions. Drivers and firmware are optional."
+    "WindowsUpdate": "Scan or install updates during SetupComplete, with optional drivers and firmware"
   };
   function host(value){try{return new URL(value).host;}catch{return '';}}
   function status(text){$('workspace-status').textContent=text;}
@@ -608,7 +608,6 @@ const Workspace = (() => {
       button.querySelector('.category-count').textContent=String(count);
     }
     const matches=results.filter(item=>inCategory(item,catalogCategory));
-    $('defender-lab-entry').hidden=!(matches.length===1 && matches[0].route==='updates' && matches[0].source==='Built-in');
     displayed=matches.slice(0,limit);
     const count=$('workspace-catalog-count');
     count.textContent=matches.length+(matches.length===1?' component':' components');
