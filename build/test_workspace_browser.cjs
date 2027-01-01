@@ -2603,6 +2603,36 @@ const server=http.createServer(async(req,res)=>{
     await settingsEditor.waitFor({state:'detached'});
     await openSettings('WindowsUpdate','Windows Update','windows-update.md');
     assert.equal(await field('updates-action').inputValue(),'install');
+    assert.match(await field('updates-definitions').textContent(),/installs eligible Microsoft Defender definitions by default/);
+    // The early Defender experiment exports only desktop settings, independent of the WinPE project.
+    {
+      const original=await page.evaluate(()=>JSON.stringify(project));
+      await settingsEditor.locator('[data-defender-lab]').click();
+      const lab=page.locator('#defender-lab[open]');
+      await lab.locator('summary').click();
+      const save=lab.locator('#defender-export');
+      const settings=async()=>{
+        const pending=page.waitForEvent('download');
+        await save.click();
+        const download=await pending;
+        assert.equal(download.suggestedFilename(),'Defender.json');
+        return JSON.parse(await fs.readFile(await download.path(),'utf8'));
+      };
+      assert.deepEqual(await settings(),{format:'OSDStage.Test13.Defender.2',MaxAgeHours:0,TimeoutSeconds:120,CheckOnly:false,FailOnError:false});
+      await lab.locator('#defender-age').fill('721');
+      assert(await save.isDisabled());
+      await lab.locator('#defender-age').fill('24');
+      await lab.locator('#defender-timeout').fill('14');
+      assert(await save.isDisabled());
+      await lab.locator('#defender-timeout').fill('180');
+      await lab.locator('#defender-strict').check();
+      assert.match(await lab.locator('#defender-command').textContent(),/MaxAgeHours 24 -TimeoutSeconds 180 -FailOnError/);
+      await lab.locator('#defender-action').selectOption('check');
+      assert(await lab.locator('#defender-timeout').isHidden());
+      assert.deepEqual(await settings(),{format:'OSDStage.Test13.Defender.2',MaxAgeHours:24,TimeoutSeconds:120,CheckOnly:true,FailOnError:true});
+      await lab.locator('#defender-close').click();
+      assert.equal(await page.evaluate(()=>JSON.stringify(project)),original);
+    }
     assert.equal(await settingsEditor.locator('[data-field="drivers"]').isChecked(),false);
     await settingsEditor.locator('[data-field="drivers"]').check();
     assert.equal(await field('driverClassMode').inputValue(),'all');
@@ -2611,6 +2641,7 @@ const server=http.createServer(async(req,res)=>{
     await settingsEditor.locator('[data-driver-class="Networking"]').check();
     await field('driver-custom').fill('FutureClass');
     await field('updates-action').selectOption('scan');
+    assert.match(await field('updates-definitions').textContent(),/scan includes eligible Microsoft Defender definitions. Nothing is installed/);
     assert.equal(await field('commit').isEnabled(),true);
     await field('driverClassMode').selectOption('all');
     await field('driverClassMode').selectOption('include');
@@ -2645,6 +2676,7 @@ const server=http.createServer(async(req,res)=>{
     await page.locator('#review-step').click();
     await page.locator('#review-output').waitFor({state:'visible'});
     assert.match(await page.locator('#review-code').textContent(),/Add-OSDStageWindowsUpdate/);
+    assert.doesNotMatch(await page.locator('#review-code').textContent(),/Add-OSDStageDefenderUpdate|Defender[.]json/);
     await page.locator('#choose-step').click();
     await page.locator('#choose-view').waitFor({state:'visible'});
     for(const key of ['variables','path','files','folders','services','startmenu','taskbar','associations','updates']){

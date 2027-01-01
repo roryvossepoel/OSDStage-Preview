@@ -512,3 +512,21 @@ body:not(.workspace-deployment-page) :is(#project-reconnect,#project-import-stat
   line-height:1.55;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;
   color:var(--ink);background:var(--builder-selection)
 }
+
+/* The desktop test is separate from the deployment script and project. */
+.update-definitions:not([hidden]){
+ display:grid;gap:6px;min-width:0;margin:6px 0 16px;padding:12px 16px;
+ background:var(--builder-selection);border:1px solid var(--builder-border);
+ border-radius:10px;font-size:.875rem;line-height:1.55;overflow-wrap:anywhere;
+}
+.defender-link{
+ background:transparent;padding:0;border:0;text-align:left;justify-self:start;
+ font:inherit;font-weight:650;color:var(--accent);text-decoration:underline;
+ text-underline-offset:3px;cursor:pointer;min-height:26px;
+}
+#defender-lab-entry{margin-top:16px}
+#defender-lab summary{cursor:pointer;font-weight:650;color:var(--accent);padding:6px 0}
+#defender-lab .field[hidden]{display:none}
+#defender-lab code{white-space:pre-wrap;overflow-wrap:anywhere}
+#defender-lab .update-definitions{margin-top:16px}
+#defender-lab .component-caption{margin-top:4px}

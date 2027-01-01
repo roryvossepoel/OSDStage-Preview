@@ -178,6 +178,11 @@
           </select>
         </div>
         <div class="workspace-items" id="workspace-items" aria-live="polite"></div>
+        <aside id="defender-lab-entry" class="update-definitions" hidden>
+          <strong>Microsoft Defender Update</strong>
+          <span>Test the separate step without adding Windows Update to a deployment.</span>
+          <button type="button" class="defender-link" data-defender-lab aria-haspopup="dialog" aria-controls="defender-lab">Configure desktop test</button>
+        </aside>
         <button id="workspace-more" type="button" class="project-action" hidden>Show more</button>
         <p class="workspace-note" id="workspace-arch-note">The Builder generates scripts for Windows 11 x64. Some built-in apps also offer a 32-bit (x86) version.<span id="workspace-arch-catalog" hidden> Packages from your catalog must include an <code>x64</code> or <code>any</code> variant.</span></p>
         </div>
@@ -414,6 +419,44 @@
   <div class="dialog-body"><p id="workspace-disconnect-copy"></p><p>Built-in components and Foundation settings will remain unchanged.</p></div>
   <div class="dialog-actions"><button type="button" class="project-action" id="workspace-disconnect-cancel" autofocus>Cancel</button><button type="button" class="project-action primary" id="workspace-disconnect-accept">Disconnect catalog</button></div>
 </dialog>
+<dialog id="defender-lab" class="builder-dialog" aria-labelledby="defender-heading" aria-describedby="defender-scope">
+  <div class="dialog-head">
+    <h2 tabindex="-1" id="defender-heading">Microsoft Defender Update</h2>
+    <button class="dialog-close" type="button" aria-label="Close Defender test">×</button>
+  </div>
+  <div class="dialog-body">
+    <p class="eyebrow">Test 13 · x64 and ARM64</p>
+    <p id="defender-scope">Test the proposed step for updating definitions before apps install. This desktop test leaves the deployment project and WinPE script unchanged.</p>
+    <label class="field" for="defender-action">Action
+      <select id="defender-action">
+        <option value="update">Update via Windows Update</option>
+        <option value="check">Check only</option>
+      </select>
+    </label>
+    <p class="component-caption" id="defender-behaviour" role="status"></p>
+    <details>
+      <summary>Advanced options</summary>
+      <div class="fields">
+        <label class="field" for="defender-age">Maximum age (hours)
+          <input type="number" id="defender-age" required min="0" max="720" step="1" value="0" aria-describedby="defender-age-help">
+        </label>
+        <label class="field" for="defender-timeout">Timeout (seconds)
+          <input type="number" id="defender-timeout" required min="15" max="600" step="1" value="120">
+        </label>
+      </div>
+      <p class="component-caption" id="defender-age-help"></p>
+      <label class="inlinecheck"><input id="defender-strict" type="checkbox" aria-describedby="defender-strict-help">Fail deployment on error</label>
+      <p class="component-caption" id="defender-strict-help">Count a failed step as an error in the test report. Skipping an update because internet access is absent or uncertain never fails the test.</p>
+    </details>
+    <div class="dialog-errors" id="defender-error" role="status"></div>
+    <div class="update-definitions"><strong>Proposed PowerShell</strong><code id="defender-command"></code></div>
+    <p class="component-caption">Save <code>Defender.json</code> next to <code>1-Test.cmd</code> in the Test 13 folder. Test 13 never runs the full Windows Update step.</p>
+  </div>
+  <div class="dialog-actions">
+    <button type="button" class="project-action" id="defender-close">Close</button>
+    <button type="button" class="project-action primary" id="defender-export">Save Defender.json</button>
+  </div>
+</dialog>
 <dialog id="project-dialog" class="builder-dialog" aria-labelledby="project-dialog-heading">
   <div class="dialog-head">
     <h2 id="project-dialog-heading">Deployment project</h2>
@@ -473,4 +516,5 @@
 <script defer src="project-file.js"></script>
 <script defer src="project-preview.js?v=preview-catalog-10"></script>
 <script defer src="project-io.js"></script>
+<script defer src="defender-lab.js"></script>
 </body></html>
