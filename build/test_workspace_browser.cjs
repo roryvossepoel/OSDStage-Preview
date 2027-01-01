@@ -15,7 +15,7 @@ const server=http.createServer(async(req,res)=>{
 });
 const windowsCommands={
   DefenderUpdate:'DefenderUpdate',RegionalSettings:'RegionalSettings',ComputerName:'ComputerName',OOBE:'OOBE',
-  Shortcuts:'Shortcut',Run:'Run',RunOnce:'RunOnce',ScheduledTasks:'ScheduledTask'
+  Shortcuts:'Shortcut',Run:'Run',ScheduledTasks:'ScheduledTask'
 };
 async function checkUpdateCards(page){
   const cards=page.locator('#workspace-items .workspace-card');
@@ -83,6 +83,7 @@ async function checkNativeWindowsSettings(browser,homeUrl){
 
     await search.fill('');
     await p.locator('[data-workspace-category="settings"]').click();
+    assert.equal(await card('RunOnce').count(),0);
     for(const id of Object.keys(windowsCommands).filter(id=>id!=='DefenderUpdate')){
       assert.equal(await card(id).count(),1,id+' is a Windows setting');
       assert(await card(id).locator('[data-action="add"]').isEnabled(),id+' is available without a repository');
@@ -243,7 +244,7 @@ async function checkNativeWindowsSettings(browser,homeUrl){
     await field('shortcut-0-location').selectOption('StartMenu');
     assert.deepEqual(await save('shortcuts'),{Name:'Intranet',TargetPath:url,Location:'StartMenu',IconSource:'Windows'});
     const target='%ProgramFiles%\\Contoso\\Welcome.exe';
-    for(const [id,key] of [['Run','run'],['RunOnce','runonce'],['ScheduledTasks','tasks']]){
+    for(const [id,key] of [['Run','run'],['ScheduledTasks','tasks']]){
       await open(id);
       assert(await commit.isDisabled());
       const first=name=>field('start-'+key+'-0-'+name);
@@ -256,9 +257,9 @@ async function checkNativeWindowsSettings(browser,homeUrl){
         await editor.locator('[data-start-day="Monday"]').check();
         assert.deepEqual(await save(key),{Name:id,Target:target,Trigger:'Weekly',At:'09:30',DaysOfWeek:['Monday']});
       }else{
-        await first('scope').selectOption('User');
-        assert(await commit.isDisabled());
-        await first('scope').selectOption('Machine');
+        assert.equal(await first('scope').count(),0);
+        assert.equal(await first('userSid').count(),0);
+        assert.match(await editor.locator('#component-description').innerText(),/all users/i);
         assert.deepEqual(await save(key),{Name:id,Scope:'Machine',Target:target});
       }
     }
@@ -849,7 +850,7 @@ async function checkNativeWindowsSettings(browser,homeUrl){
     const listBox=await entry.locator('.catalog-results').boundingBox();
     const sidebarBox=await catalogSidebar.boundingBox();
     assert(sidebarBox.x+sidebarBox.width<listBox.x,'Categories sit beside the catalog on desktop');
-    assert.equal(await entry.locator('[data-workspace-category="all"] .category-count').textContent(),'49');
+    assert.equal(await entry.locator('[data-workspace-category="all"] .category-count').textContent(),'48');
     assert.equal(await entry.locator('.workspace-card.is-browse').first().evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 255, 255)');
     const filterBox=await entry.locator('#workspace-search').boundingBox();
     const categoryBox=await entry.locator('[data-workspace-category="all"]').boundingBox();
@@ -2043,7 +2044,7 @@ async function checkNativeWindowsSettings(browser,homeUrl){
     assert(await exploreCatalog(page).isVisible(),'Components includes a local Catalog link');
     assert.equal(await page.locator('[data-workspace-view]').count(),0);
     const descriptions=await cards.locator('.workspace-card-name p').allTextContents();
-    assert.equal(descriptions.length,49);
+    assert.equal(descriptions.length,48);
     assert.equal(await items.locator('[data-component-key="Built-in:Certificates"]').count(),0);
     for(const [type,icon] of [['certificates','certificates'],['fonts','fonts'],['drivers','drivers'],['scripts','script'],['wallpaper','wallpaper'],['lockscreen','lockscreen']]){
       const placeholder=items.locator('article[data-component-key="Repository type:'+type+'"]');
@@ -2073,14 +2074,14 @@ async function checkNativeWindowsSettings(browser,homeUrl){
     assert.equal(await cards.count(),7);
     assert.equal(await items.locator('[data-component-key="Built-in:AllowOOBEUpdates"]').count(),1);
     await chooseCategory('settings');
-    assert.equal(await cards.count(),22);
+    assert.equal(await cards.count(),21);
     for(const id of ['WindowsUpdate','DefenderUpdate','AllowOOBEUpdates']){
       assert.equal(await items.locator('[data-component-key="Built-in:'+id+'"]').count(),0);
     }
     assert.equal(await items.locator('[data-component-key="Built-in:RegistrySettings"]').count(),1);
     assert.equal(await items.locator('[data-component-key="Built-in:Microsoft365Apps"]').count(),0);
     await chooseCategory('all');
-    assert.equal(await cards.count(),49);
+    assert.equal(await cards.count(),48);
     assert(descriptions.every(s=>s.length>0&&s.length<=85&&!['Windows configuration','Office applications'].includes(s)),JSON.stringify(descriptions));
     assert.equal(await cards.filter({has:page.getByRole('heading',{name:'Microsoft 365 Apps',exact:true})}).locator('.workspace-card-name p').textContent(),'Microsoft 365 productivity apps');
     assert.equal(await cards.getByRole('heading',{name:'Windows Update',exact:true}).count(),1);
@@ -2097,7 +2098,7 @@ async function checkNativeWindowsSettings(browser,homeUrl){
       const b=el.getBoundingClientRect(),s=getComputedStyle(el),action=el.querySelector('[data-component]').getBoundingClientRect(),info=el.querySelector('.field-help-toggle').getBoundingClientRect();
       return {x:b.x,y:b.y,width:b.width,height:b.height,background:s.backgroundColor,border:s.borderColor,actionX:action.x-b.x,actionY:action.y-b.y,actionWidth:action.width,actionHeight:action.height,infoRight:b.right-info.right,infoTop:info.top-b.top,infoWidth:info.width};
     }));
-    assert.deepEqual(await page.locator('[data-workspace-category] .category-count').allTextContents(),['49','14','2','22','7','1','1','1','1']);
+    assert.deepEqual(await page.locator('[data-workspace-category] .category-count').allTextContents(),['48','14','2','21','7','1','1','1','1']);
     // Measure the usable area next to the cart. Keep the two columns of tiles.
     for(const width of [1536,1280,1366]){
       await page.setViewportSize({width,height:900});
@@ -2170,7 +2171,7 @@ async function checkNativeWindowsSettings(browser,homeUrl){
     await page.locator('#repository-continue').click();
     await page.locator('#choose-view').waitFor();
     await page.locator('#browse-category').selectOption('all');
-    assert.equal(await cards.count(),49);
+    assert.equal(await cards.count(),48);
     const mobileTiles=await layout();
     assert(mobileTiles[1].y>=mobileTiles[0].y+mobileTiles[0].height&&Math.abs(mobileTiles[0].x-mobileTiles[1].x)<1,JSON.stringify(mobileTiles));
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Component cards overflow on mobile');
@@ -3430,14 +3431,14 @@ async function checkNativeWindowsSettings(browser,homeUrl){
     assert.equal(await page.locator('#browse-category').inputValue(),'all');
     assert.equal(await page.locator('[data-workspace-category="all"]').getAttribute('aria-pressed'),'true');
     assert.equal(await sourceFilter.inputValue(),'all');
-    assert.equal(await cards.count(),45);
+    assert.equal(await cards.count(),44);
     assert.equal(await page.locator('#cart-repository').textContent(),'2 packages available');
     assert.equal(await page.locator('#selection-list').getByText('7-Zip',{exact:true}).count(),1);
     await sourceFilter.selectOption('repository');
     await chooseCategory('all');
     assert.equal(await cards.count(),2);
     await sourceFilter.selectOption('all');
-    assert.equal(await cards.count(),45);
+    assert.equal(await cards.count(),44);
     assert.equal(await items.locator('[data-component-key^="Repository type:"]').count(),0);
     await page.setViewportSize({width:390,height:844});
     const filterLayout=await sourceFilter.evaluate(el=>{
@@ -3568,7 +3569,7 @@ async function checkNativeWindowsSettings(browser,homeUrl){
     assert.equal(await sourceFilter.inputValue(),'all');
     await page.locator('#workspace-search').fill('');
     await chooseCategory('all');
-    assert.equal(await cards.count(),49);
+    assert.equal(await cards.count(),48);
     await page.locator('#repository-step').click();
     await connectCatalog();
     assert.equal(await page.locator('#selection-list').getByText('FixtureApp',{exact:true}).count(),0);

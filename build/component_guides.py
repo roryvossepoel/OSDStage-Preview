@@ -144,32 +144,16 @@ PREVIEW_GUIDES = {
         fallback icon while offline."""),
     'run': PreviewGuide(
         'Add-OSDStageRun',
-        """<p>Choose <strong>All users</strong> for every interactive sign-in, or
-        <strong>Specific user profile</strong> and supply the existing account’s SID.
-        Use a unique entry name within each scope.</p>
+        """<p>Run opens the application for every user at each sign-in. Give each entry a unique name.</p>
         <p>Enter the local path of an installed application and put its options in
         <strong>Arguments</strong>. The quoted path and options together must fit within
         260 characters. Credentials would be visible in saved projects and scripts.</p>
-        <p>For a single launch, see <a href="run-once.html">RunOnce</a>. For a delay
-        or a calendar schedule, see <a href="scheduled-tasks.html">Scheduled tasks</a>.</p>""",
+        <p>For a delay, a schedule or a single launch per user or device, see
+        <a href="scheduled-tasks.html">Scheduled tasks</a>.</p>""",
         r"Add-OSDStageRun -Name 'Contoso tray' -Scope 'Machine' -Target '%ProgramFiles%\Contoso\Tray.exe'",
         """Replace the example path with an installed app. Sign in twice with a test account
-        and check that the app opens each time. For a profile-specific entry, check that a
-        second account is unaffected."""),
-    'run-once': PreviewGuide(
-        'Add-OSDStageRunOnce',
-        """<p>Choose <strong>First administrator after restart</strong> for the device or
-        <strong>Specific user profile</strong> for a single existing account. A profile
-        requires the account SID.</p>
-        <p>Use a unique entry name and a local application path. Keep arguments separate and
-        omit secrets. The quoted path and arguments must fit within 260 characters.</p>
-        <p>Windows removes the entry before launch. A failed launch does not automatically retry.
-        Use <a href="run.html">Run</a> for every sign-in or
-        <a href="scheduled-tasks.html">Scheduled tasks</a> for a delayed launch.</p>""",
-        r"Add-OSDStageRunOnce -Name 'Welcome' -Scope 'Machine' -Target '%ProgramFiles%\Contoso\Welcome.exe'",
-        """Use an installed test app. Restart and sign in as an administrator. Confirm that the
-        app opens once and stays closed at the next sign-in. Check the app’s own result
-        separately from the removal of the entry."""),
+        and check that the app opens each time. If another account is available, check
+        that the app opens for that user too."""),
     'scheduled-tasks': PreviewGuide(
         'Add-OSDStageScheduledTask',
         """<p>Give each task a unique name. Enter a local application path, optional arguments
@@ -248,8 +232,7 @@ GROUPS = {
         Guide('computer-name', 'Computer name', 'Choose a name, build a template from a serial number or prompt in WinPE.', 'computername', ('ComputerName',)),
         Guide('oobe', 'OOBE', 'Skip privacy questions during Windows setup.', 'oobe', ('OOBE',)),
         Guide('regional-settings', 'Regional settings', 'Choose a time zone, country, format, languages and keyboard layouts.', 'regional', ('RegionalSettings',)),
-        Guide('run', 'Run', 'Open an installed app at every sign-in.', 'run', ('Run',)),
-        Guide('run-once', 'RunOnce', 'Open an installed app once for a profile or the first administrator after restart.', 'runonce', ('RunOnce',)),
+        Guide('run', 'Run', 'Open installed apps for all users at every sign-in.', 'run', ('Run',)),
         Guide('scheduled-tasks', 'Scheduled tasks', 'Schedule a local application at startup, at sign-in or by date and time.', 'tasks', ('ScheduledTasks',)),
         Guide('shortcuts', 'Shortcuts', 'Create desktop or Start menu shortcuts for all users, including URLs and website favicons.', 'shortcuts', ('Shortcuts',)),
         Guide('default-associations', 'Default associations', 'Set initial apps for file types and protocols, including the browser and PDF reader.', 'associations', ('DefaultAssociations',)),

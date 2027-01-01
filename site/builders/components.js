@@ -25,7 +25,7 @@ const BuilderComponents=(()=>{
   ...(typeof StartupSettings!=='undefined'?StartupSettings:{}),
   ...(typeof DefenderSettings!=='undefined'?DefenderSettings:{})
  };
- const articles={regional:'regional-settings',computername:'computer-name',oobe:'oobe',shortcuts:'shortcuts',run:'run',runonce:'run-once',tasks:'scheduled-tasks',defender:'defender-update'};
+ const articles={regional:'regional-settings',computername:'computer-name',oobe:'oobe',shortcuts:'shortcuts',run:'run',tasks:'scheduled-tasks',defender:'defender-update'};
  const definitions={
   ...Object.fromEntries(Object.entries(settings).map(([key,d])=>[key,{
     ...d,native:true,keys:Object.keys(d.defaults),documentation:articles[key]+'.md',

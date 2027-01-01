@@ -7,6 +7,7 @@ const StartupSettings = (() => {
   };
   const recurring = trigger => trigger === 'AtStartup' || trigger === 'AtLogon';
   const maxRows = 100;
+  // Keep the project file shape for existing machine entries. Reject any other scope.
   const newEntry = () => ({ name:'', scope:'Machine', userSid:'', target:'', arguments:'' });
   const newTask = () => ({
     name:'', target:'', arguments:'', workingDirectory:'', trigger:'AtLogon',
@@ -23,11 +24,6 @@ const StartupSettings = (() => {
     if (!clean(value,10) || !/^\d{4}-\d\d-\d\d$/.test(value)) return false;
     const [y,m,d] = value.split('-').map(Number);
     return y >= 1601 && m >= 1 && m <= 12 && d >= 1 && d <= new Date(Date.UTC(y,m,0)).getUTCDate();
-  }
-  function profileId(value) {
-    // AD/local account and Entra user SIDs. Never treat SYSTEM's profile as the intended user.
-    return clean(value,80) && /^S-1-(?:5-21|12-1)(?:-(?:0|[1-9]\d{0,9})){4}$/.test(value)
-      && value.split('-').slice(-4).every(n => Number(n) <= 4294967295);
   }
   const reserved = /^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³]) *(?:\.|$)/i;
   function localPath(value, executable) {
@@ -67,17 +63,16 @@ const StartupSettings = (() => {
           row.name.endsWith('.') || (task && reserved.test(row.name))) {
         fail('name','Choose a name of 1–128 characters without path symbols or special prefixes.');
       } else {
-        const id = JSON.stringify([task ? '' : row.scope,task ? '' : row.userSid,row.name.normalize('NFC').toUpperCase()]);
-        if (names.has(id)) fail('name',task ? 'Use a unique task name.' : 'This name is already used in this scope.');
+        const id = row.name.normalize('NFC').toUpperCase();
+        if (names.has(id)) fail('name',task ? 'Use a unique task name.' : 'Use a unique entry name.');
         names.add(id);
       }
       if (!localPath(row.target,true)) fail('target','Enter the full local path to an installed application (.exe).');
       if (!validArguments(row.arguments)) fail('arguments','Use application arguments with matching quotes. Omit commands and credentials.');
 
       if (!task) {
-        if (row.scope !== 'Machine' && row.scope !== 'User') fail('scope','Select a supported scope.');
-        if (row.scope === 'User' ? !profileId(row.userSid) : row.userSid !== '')
-          fail('userSid','Use one account SID for a user profile. Leave it empty for the device.');
+        if (row.scope !== 'Machine' || row.userSid !== '')
+          fail('name','Run only supports all users. A profile-specific entry cannot be converted automatically.');
         const length = row.target.length + 2 + (row.arguments ? 1 + row.arguments.length : 0);
         if (length > 260) fail('arguments','The quoted application path and arguments together must fit in 260 characters.');
         continue;
@@ -107,7 +102,7 @@ const StartupSettings = (() => {
 
   function descriptor(kind,row) {
     const task = kind === 'tasks';
-    const name = task ? 'Add-OSDStageScheduledTask' : kind === 'run' ? 'Add-OSDStageRun' : 'Add-OSDStageRunOnce';
+    const name = task ? 'Add-OSDStageScheduledTask' : 'Add-OSDStageRun';
     const params = {Name:row.name};
     if (task) {
       params.Trigger = row.trigger;
@@ -119,8 +114,7 @@ const StartupSettings = (() => {
         if (row.trigger === 'Weekly') params.DaysOfWeek = days.filter(day => row.daysOfWeek.includes(day));
       }
     } else {
-      params.Scope = row.scope;
-      if (row.scope === 'User') params.UserSid = row.userSid;
+      params.Scope = 'Machine';
     }
     params.Target = row.target;
     if (row.arguments) params.Arguments = row.arguments;
@@ -130,7 +124,7 @@ const StartupSettings = (() => {
 
   function fields(left,right) { return '<div class="fields">'+left+right+'</div>'; }
   function entry(kind,row,index,count) {
-    const task = kind === 'tasks', once = kind === 'runonce';
+    const task = kind === 'tasks';
     const title = (task ? 'Task ' : 'Entry ')+(index+1), id = 'start-'+kind+'-'+index+'-';
     function field(key,label,control,hint='') {
       const help = hint && typeof FoundationHelp !== 'undefined' ? FoundationHelp.control(label,id+key,hint) : '';
@@ -152,12 +146,7 @@ const StartupSettings = (() => {
     const name = input('name',task ? 'Task name' : 'Entry name','Contoso Welcome','','text','maxlength="128"');
     let form = '';
     if (!task) {
-      form += fields(name,select('scope','Scope',{
-        Machine:once ? 'First administrator after restart' : 'All users',User:'Specific user profile'
-      },once ? 'Windows consumes the entry before launching the app. A failed launch does not retry automatically.' :
-        'All users launches the app at every sign-in. A specific profile limits launches to one account.'));
-      if (row.scope === 'User') form += input('userSid','User SID','S-1-5-21-…',
-        'Use the account SID of an existing local, domain or Microsoft Entra user profile.');
+      form += name;
     } else {
       form += fields(name,select('trigger','Trigger',triggers,
         'Startup runs before sign-in. Sign-in tasks run for the user signing in. Calendar schedules use the device’s local clock.'));
@@ -202,8 +191,7 @@ const StartupSettings = (() => {
       const rows = s[key];
       if (rows.length > 1) return rows.length+(task ? ' tasks' : ' entries');
       const row = rows[0];
-      const scope = row.scope === 'User' ? 'Specific user' : kind === 'runonce' ? 'First administrator' : 'All users';
-      return row.name+' · '+(task ? triggers[row.trigger] : scope);
+      return row.name+' · '+(task ? triggers[row.trigger] : 'All users');
     }
     function form(s) {
       const rows = s[key];
@@ -246,10 +234,7 @@ const StartupSettings = (() => {
         if (control.tagName === 'SELECT') {
           control.onchange = () => {
             row[field] = control.value;
-            if (field === 'scope') {
-              if (row.scope !== 'User') row.userSid = '';
-              redraw(index,field);
-            } else if (field === 'trigger') {
+            if (field === 'trigger') {
               if (!recurring(row.trigger)) { row.policy = 'Always'; row.delaySeconds = 0; }
               if (row.trigger !== 'AtLogon' && row.policy === 'OncePerUser') row.policy = 'Always';
               if (recurring(row.trigger)) row.time = '';
@@ -270,8 +255,7 @@ const StartupSettings = (() => {
     return {title,builderId,icon:kind,description,defaults:{[key]:[fresh()]},validate,commands,detail,form,mount};
   }
   return {
-    run:define('run','runEntries','Run','Run','Open installed apps at every sign-in for all users or a specific profile.'),
-    runonce:define('runonce','runOnceEntries','RunOnce','RunOnce','Open an app once for a profile or the first administrator to sign in after a restart.'),
+    run:define('run','runEntries','Run','Run','Open installed apps for all users at every sign-in.'),
     tasks:define('tasks','scheduledTasks','Scheduled tasks','ScheduledTasks','Schedule apps at startup, at sign-in or on a calendar schedule.')
   };
 })();

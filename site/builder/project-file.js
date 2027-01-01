@@ -131,6 +131,7 @@ const DeploymentProject = (() => {
     services:['name','startup','state','timeout']
   };
   function validateComponent(id,data,orders){
+    requireValue(id!=='runonce','This project contains RunOnce, which is no longer available. Review one-time actions in Scheduled tasks.');
     requireValue(Object.hasOwn(componentFields,id)&&Object.hasOwn(B.definitions,id)&&!B.definitions[id].legacy,'This Builder cannot restore one of the components. Nothing was removed.');
     const title=D.title(id);
     shape(data,componentFields[id],title);

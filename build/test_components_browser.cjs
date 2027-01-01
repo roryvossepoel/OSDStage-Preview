@@ -12,7 +12,7 @@ const cards = '#workspace-items .workspace-card';
 const presets = new Map(registryPresets.map(preset => [preset.row.name, preset.id]));
 const previewGuides = new Map([
   ['RegionalSettings','regional-settings'], ['ComputerName','computer-name'],
-  ['OOBE','oobe'], ['Shortcuts','shortcuts'], ['Run','run'], ['RunOnce','run-once'],
+  ['OOBE','oobe'], ['Shortcuts','shortcuts'], ['Run','run'],
   ['ScheduledTasks','scheduled-tasks'], ['DefenderUpdate','defender-update']
 ]);
 const cardCount = 34 + presets.size + previewGuides.size;
@@ -239,7 +239,9 @@ test('Mobile catalog replaces the old directory and restores the presets categor
   assert.deepEqual((await cardKeys(page)).sort(),updateKeys);
   await picker.selectOption('settings');
   const settings = await cardKeys(page);
-  assert.equal(settings.length,22);
+  assert.equal(settings.length,21);
+  assert(settings.includes('Built-in:Run'));
+  assert(!settings.includes('Built-in:RunOnce'));
   for (const key of updateKeys) assert(!settings.includes(key));
   await picker.selectOption('presets');
   assert.deepEqual((await cardKeys(page)).sort(), presetKeys);

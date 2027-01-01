@@ -31,7 +31,7 @@ const Workspace = (() => {
   let source='', rows=[], metadata=[], candidate=null, controller=null, busy=false, trigger=null, disconnectTrigger=null;
   const guideIndex=JSON.parse($('guide-index')?.textContent || '{}');
   // Keep the entire default catalog visible. Paginate larger connected repositories.
-  const pageSize=Math.max(49,Object.keys(guideIndex).length);
+  const pageSize=Math.max(48,Object.keys(guideIndex).length);
   let catalogCategory='all', catalogSource='all', catalogArchitecture='', limit=pageSize, displayed=[];
   let linkedComponent='', exactLink=false;
   const normalizeSearch=value=>value.toLowerCase().replace(/[^a-z0-9+]/g,'');

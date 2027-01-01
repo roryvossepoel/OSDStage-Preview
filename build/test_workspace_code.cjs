@@ -611,7 +611,7 @@ test('repository architecture Skip is explicit, guarded before preflight and lim
  }
  const {B,D,W,P}=vm.runInContext('({B:BuilderComponents,D:Deployment,W:WorkspaceCode,P:DeploymentProject})',ctx);
  const names={regional:'RegionalSettings',computername:'ComputerName',oobe:'OOBE',shortcuts:'Shortcut',
-   run:'Run',runonce:'RunOnce',tasks:'ScheduledTask',defender:'DefenderUpdate'};
+   run:'Run',tasks:'ScheduledTask',defender:'DefenderUpdate'};
  const project=()=>{
    const target='%ProgramFiles%\\Contoso\\Welcome.exe';
    const parts={
@@ -620,14 +620,13 @@ test('repository architecture Skip is explicit, guarded before preflight and lim
        timeZone:'Tokyo Standard Time',inputLocale:['nl-NL']},
      computername:{computerName:'LT-%SERIAL:LAST:6%',prompt:false},
      oobe:{disableExpressSettings:true},
-     shortcuts:B.state('shortcuts',{}),run:B.state('run',{}),runonce:B.state('runonce',{}),tasks:B.state('tasks',{}),
+     shortcuts:B.state('shortcuts',{}),run:B.state('run',{}),tasks:B.state('tasks',{}),
      defender:{checkOnly:false,maxAgeHours:24,timeoutSeconds:60,failOnError:true}
    };
    const links=parts.shortcuts.shortcuts;
    Object.assign(links[0],{name:"Team's intranet",target:'https://intranet.example.org/'});
    links.push({...links[0],name:'Welcome',target,location:'StartMenu'});
    Object.assign(parts.run.runEntries[0],{name:'Welcome',target});
-   Object.assign(parts.runonce.runOnceEntries[0],{name:'Introduction',target,scope:'User',userSid:'S-1-5-21-1-2-3-1001'});
    Object.assign(parts.tasks.scheduledTasks[0],{name:'Weekly briefing',target,trigger:'Weekly',time:'09:15',daysOfWeek:['Monday','Thursday']});
    return {base:{},parts};
  };
@@ -651,7 +650,7 @@ test('repository architecture Skip is explicit, guarded before preflight and lim
        assert.deepEqual(Array.from(issues),[]);
        assert.equal(build(restored).code,code);
        assert.deepEqual(adds(code),['DefenderUpdate','RegionalSettings','ComputerName','OOBE',
-         'Shortcut','Shortcut','Run','RunOnce','ScheduledTask','WindowsUpdate']);
+         'Shortcut','Shortcut','Run','ScheduledTask','WindowsUpdate']);
        const guard=code.slice(code.indexOf('Import-Module '),code.indexOf('Set-OSDStageConfiguration'));
        for(const type of Object.keys(names))for(const c of B.commands(type,initial.parts[type])){
          const check="Get-Command -Name 'OSDStage\\"+c.name+"' -ErrorAction Stop).Parameters.ContainsKey('";
@@ -661,7 +660,7 @@ test('repository architecture Skip is explicit, guarded before preflight and lim
        }
        const commands=code.slice(code.indexOf('Set-OSDStageConfiguration'));
        for(const text of ["-ComputerName 'LT-%SERIAL:LAST:6%'","-CountryOrRegion 'BE'","-InputLocale @('nl-NL')",
-         "-Name 'Team''s intranet'","-IconSource 'Favicon'","-UserSid 'S-1-5-21-1-2-3-1001'",
+         "-Name 'Team''s intranet'","-IconSource 'Favicon'","-Scope 'Machine'",
          "-DaysOfWeek @('Monday', 'Thursday')","-At '09:15'",'-MaxAgeHours 24','-TimeoutSeconds 60']){
          assert(commands.includes(text),text);
        }
@@ -669,6 +668,25 @@ test('repository architecture Skip is explicit, guarded before preflight and lim
        assert.match(commands,/-FailOnError\b(?!:)/);
        assert.doesNotMatch(commands,/Invoke-WebRequest|Invoke-RestMethod/);
      }
+   }
+ });
+ test('Run retains all-user projects and never widens a profile or replaces RunOnce',()=>{
+   assert(!Object.hasOwn(B.definitions,'runonce'));
+   const {run}=project().parts;
+   const text=save({base:{},parts:{run}});
+   const restored=P.open(text).project;
+   assert.deepEqual(structuredClone(B.commands('run',restored.parts.run)[0].params),
+     {Name:'Welcome',Scope:'Machine',Target:run.runEntries[0].target});
+   const old=JSON.parse(text);
+   old.components.push({id:'runonce',settings:{runOnceEntries:[{...run.runEntries[0]}]}});
+   assert.throws(()=>P.open(JSON.stringify(old)),/RunOnce/);
+   for(const [scope,userSid] of [['User','S-1-5-21-1-2-3-1001'],['User',''],['Machine','S-1-5-21-1-2-3-1001']]){
+     const data=JSON.parse(text);
+     const settings=data.components[0].settings;
+     Object.assign(settings.runEntries[0],{scope,userSid});
+     assert.throws(()=>P.open(JSON.stringify(data)),/only supports all users/);
+     assert.throws(()=>B.commands('run',settings),/only supports all users/);
+     for(const build of [D.build,W.build])assert.equal(build({base:{},parts:{run:settings}}).code,'');
    }
  });
  test('system locale stays unset, follows the display language, or stays fixed after reopening',()=>{
@@ -720,7 +738,6 @@ test('repository architecture Skip is explicit, guarded before preflight and lim
      oobe:s=>s.disableExpressSettings='true',
      shortcuts:s=>s.shortcuts[0].target='https://user:password@intranet.example.org/',
      run:s=>s.runEntries.push({...s.runEntries[0],name:'WELCOME'}),
-     runonce:s=>s.runOnceEntries[0].userSid='',
      tasks:s=>s.scheduledTasks[0].daysOfWeek=[],
      defender:s=>s.timeoutSeconds=601
    };

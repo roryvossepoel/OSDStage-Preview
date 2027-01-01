@@ -259,7 +259,9 @@ class PagesTests(unittest.TestCase):
     def test_component_guides_match_source_examples_and_catalog(self):
         index = self.docs[OUT / 'components/index.html']
         self.assertEqual(len(ROUTES), 27)
-        self.assertEqual(len(PREVIEW_GUIDES), 8)
+        self.assertEqual(len(PREVIEW_GUIDES), 7)
+        self.assertNotIn('run-once', PREVIEW_GUIDES)
+        self.assertFalse((OUT/'components/run-once.html').exists())
         self.assertEqual(len(COMPONENTS), 27 + len(PREVIEW_GUIDES))
         cards = [key for guide in GUIDES for key in guide.cards]
         self.assertEqual(len(cards), 34 + len(PREVIEW_GUIDES))
