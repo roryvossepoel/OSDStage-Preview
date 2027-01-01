@@ -670,6 +670,64 @@ test('repository architecture Skip is explicit, guarded before preflight and lim
      }
    }
  });
+ test('Scheduled tasks keep each account and optional one-time cleanup across editing and export',()=>{
+   const {tasks}=project().parts,weekly=tasks.scheduledTasks[0];
+   assert.equal(weekly.runAs,'User');
+   assert.equal(weekly.deleteAfterSuccess,false);
+   const single={...weekly,trigger:'Once',daysOfWeek:[],date:'2028-02-29',deleteAfterSuccess:true,name:'Once'};
+   const startup={...single,name:'Startup',trigger:'AtStartup',runAs:'System',policy:'OncePerDevice',date:'',time:''};
+   tasks.scheduledTasks.push(single,startup,{...startup,trigger:'AtLogon',name:'Sign-in',runAs:'User'});
+   const restored=P.open(save({base:{},parts:{tasks}})).project;
+   assert.deepEqual(structuredClone(restored.parts.tasks),tasks);
+   const params=B.commands('tasks',restored.parts.tasks).map(c=>c.params);
+   assert(!Object.hasOwn(params[0],'DeleteAfterSuccess'));
+   assert.equal(params[1].At,'2028-02-29T09:15');
+   assert.equal(params[2].RunAs,'System');
+   assert.equal(params[3].RunAs,'User');
+   assert.match(P.review(restored)[0].detail,/1 SYSTEM/);
+   for(const build of [D.build,W.build]){
+     const {code,issues}=build(restored);
+     assert.deepEqual(Array.from(issues),[]);
+     assert.match(code,/ContainsKey\('DeleteAfterSuccess'\)/);
+     const calls=code.slice(code.indexOf('Set-OSDStageConfiguration'));
+     assert.equal((calls.match(/-DeleteAfterSuccess\b(?!:)/g)||[]).length,3);
+     assert.equal((calls.match(/-RunAs 'User'/g)||[]).length,3);
+     assert.equal((calls.match(/-RunAs 'System'/g)||[]).length,1);
+   }
+ });
+ test('Scheduled task validation rejects conflicting accounts and deletion on repeating or per-user tasks',()=>{
+   const settings=JSON.parse(save({base:{},parts:{tasks:project().parts.tasks}}));
+   const sample=settings.components[0].settings.scheduledTasks[0];
+   const event={...sample,time:'',daysOfWeek:[],trigger:'AtLogon'};
+   for(const row of [{...sample,deleteAfterSuccess:true},{...sample,runAs:'Admin'},{...sample,runAs:''},
+      {...event,trigger:'AtStartup'},{...event,runAs:'System',policy:'OncePerUser'},
+      {...event,deleteAfterSuccess:true},{...event,policy:'OncePerUser',deleteAfterSuccess:true},
+      {...event,policy:'OncePerDevice',deleteAfterSuccess:'false'},{...event,deleteAfterSuccess:undefined}]){
+     const tasks={scheduledTasks:[row]};
+     settings.components[0].settings=tasks;
+     assert.throws(()=>P.open(JSON.stringify(settings)));
+     assert.throws(()=>B.commands('tasks',tasks));
+     for(const build of [D.build,W.build])assert.equal(build({base:{},parts:{tasks}}).code,'');
+   }
+ });
+ test('Old startup tasks wait for an explicit account and never silently acquire SYSTEM rights',()=>{
+   const data=JSON.parse(save({base:{},parts:{tasks:project().parts.tasks}}));
+   const rows=data.components[0].settings.scheduledTasks;
+   delete rows[0].runAs;
+   delete rows[0].deleteAfterSuccess;
+   rows.push({...rows[0],name:'Startup',trigger:'AtStartup',time:'',daysOfWeek:[]});
+   const {project:restored,notes}=P.open(JSON.stringify(data));
+   assert.match(notes.join(' '),/explicit account/);
+   const {tasks}=P.open(save(restored)).project.parts;
+   assert.equal(tasks.scheduledTasks[0].runAs,'User');
+   assert.equal(tasks.scheduledTasks[1].runAs,'');
+   assert(tasks.scheduledTasks.every(row=>row.deleteAfterSuccess===false));
+   assert.match(P.review(restored)[0].problem,/Run as/);
+   assert.throws(()=>B.commands('tasks',tasks),/Select SYSTEM/);
+   for(const build of [D.build,W.build])assert.equal(build(restored).code,'');
+   tasks.scheduledTasks[1].runAs='System';
+   assert.equal(B.commands('tasks',tasks)[1].params.RunAs,'System');
+ });
  test('Run retains all-user projects and never widens a profile or replaces RunOnce',()=>{
    assert(!Object.hasOwn(B.definitions,'runonce'));
    const {run}=project().parts;

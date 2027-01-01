@@ -158,14 +158,22 @@ PREVIEW_GUIDES = {
         'Add-OSDStageScheduledTask',
         """<p>Give each task a unique name. Enter a local application path, optional arguments
         and, if needed, a working directory. Keep credentials out of the project.</p>
-        <ul><li><strong>At startup</strong> runs before sign-in. Choose every startup or
-        once per device.</li>
-        <li><strong>At sign-in</strong> supports every sign-in, once per user or once per
-        device. Both event triggers allow a delay of 0 to 86400 seconds.</li>
+        <p><strong>Run as</strong> defaults to <strong>Signed-in user</strong>. Choose this for
+        apps that need to appear on the desktop. For calendar schedules a user must be signed
+        in at the scheduled time. <strong>SYSTEM</strong> runs in the background with high
+        privileges. Only use an app and working directory that regular users cannot modify.</p>
+        <ul><li><strong>At startup</strong> requires SYSTEM. Choose every startup or once per device.</li>
+        <li><strong>At sign-in</strong> supports every sign-in or once per device with either account.
+        Once per user requires Signed-in user. Both event triggers allow a delay of 0 to 86400 seconds.</li>
         <li><strong>Once</strong> requires a local date and time. <strong>Daily</strong>
         requires a time. <strong>Weekly</strong> also requires one or more weekdays.</li></ul>
+        <p><strong>Automatically delete task after success</strong> is off by default. For
+        <strong>Once</strong> and <strong>Once per device</strong>, enable it to remove the task
+        after the app exits with code 0. The app and its files stay on the device. A failure
+        leaves the task registered. A one-time calendar schedule has no automatic retry.
+        Once per user keeps the task available for other users.</p>
         <p>Use <a href="run.html">Run</a> when the application only needs to open on each sign-in.</p>""",
-        r"Add-OSDStageScheduledTask -Name 'Welcome' -Trigger 'AtLogon' -Policy 'OncePerUser' "
+        r"Add-OSDStageScheduledTask -Name 'Welcome' -Trigger 'AtLogon' -RunAs 'User' -Policy 'OncePerUser' "
         r"-DelaySeconds 30 -Target '%ProgramFiles%\Contoso\Welcome.exe'",
         """Check the trigger and last result in Task Scheduler. With the example policy, sign in
         twice as one user and once as another. After the delay, each account should see the

@@ -352,7 +352,7 @@ const BuilderCore = (() => {
  return q;}
  const value=v=>Array.isArray(v)?arr(v):v&&typeof v==='object'&&own(v,'raw')?v.raw:typeof v==='number'?String(v):ps(v);
  // Only switch parameters use the short -Name syntax; Boolean parameters keep their value.
- const switches=new Set(['Prompt','DisableExpressSettings','CheckOnly','FailOnError','AllowRegistryFallback','Registry32','Registry64','SkipCacheRefresh','IncludeDrivers','ScanOnly','Hidden','Remove','Force','Recurse','ExpandString','DiagnoseOnly','NoDesktopShortcut','IncludeVisio','IncludeProject','ThrowOnFailure','RequireOfflineReady']);
+ const switches=new Set(['Prompt','DisableExpressSettings','DeleteAfterSuccess','CheckOnly','FailOnError','AllowRegistryFallback','Registry32','Registry64','SkipCacheRefresh','IncludeDrivers','ScanOnly','Hidden','Remove','Force','Recurse','ExpandString','DiagnoseOnly','NoDesktopShortcut','IncludeVisio','IncludeProject','ThrowOnFailure','RequireOfflineReady']);
  const x64 = {Architecture:'x64'};
  const x64WithTimeout = {...x64,InstallTimeoutMinutes:10};
  const deploymentDefaults = {

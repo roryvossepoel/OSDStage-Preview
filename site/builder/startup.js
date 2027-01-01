@@ -6,12 +6,14 @@ const StartupSettings = (() => {
     AtLogon:'At sign-in', AtStartup:'At startup', Once:'Once', Daily:'Daily', Weekly:'Weekly'
   };
   const recurring = trigger => trigger === 'AtStartup' || trigger === 'AtLogon';
+  const accounts = {User:'Signed-in user', System:'SYSTEM'};
+  const canDelete = row => row.trigger === 'Once' || (recurring(row.trigger) && row.policy === 'OncePerDevice');
   const maxRows = 100;
   // Keep the project file shape for existing machine entries. Reject any other scope.
   const newEntry = () => ({ name:'', scope:'Machine', userSid:'', target:'', arguments:'' });
   const newTask = () => ({
     name:'', target:'', arguments:'', workingDirectory:'', trigger:'AtLogon',
-    policy:'Always', delaySeconds:0, date:'', time:'', daysOfWeek:[]
+    runAs:'User', policy:'Always', delaySeconds:0, date:'', time:'', daysOfWeek:[], deleteAfterSuccess:false
   });
   const escape = value => String(value ?? '').replace(/[&<>"']/g, c =>
     ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -46,7 +48,7 @@ const StartupSettings = (() => {
     return (value.match(/"/g) || []).length % 2 === 0;
   }
 
-  function inspect(rows, kind) {
+  function inspect(rows, kind, allowPendingStartup = false) {
     const task = kind === 'tasks', label = task ? 'Task' : 'Entry';
     const keys = Object.keys(task ? newTask() : newEntry());
     if (!Array.isArray(rows) || !rows.length || rows.length > maxRows)
@@ -55,7 +57,7 @@ const StartupSettings = (() => {
     for (let index=0; index<rows.length; index++) {
       const row = rows[index];
       const fail = (field,text) => problems.push({index,field,text:label+' '+(index+1)+' · '+text});
-      if (!exactKeys(row,keys) || keys.some(k => !['delaySeconds','daysOfWeek'].includes(k) && typeof row[k] !== 'string')) {
+      if (!exactKeys(row,keys) || keys.some(k => !['delaySeconds','daysOfWeek','deleteAfterSuccess'].includes(k) && typeof row[k] !== 'string')) {
         fail('name','The saved fields are incomplete or invalid.');
         continue;
       }
@@ -81,9 +83,17 @@ const StartupSettings = (() => {
         fail('workingDirectory','Enter a local folder without a trailing backslash.');
       if (!Object.hasOwn(triggers,row.trigger)) { fail('trigger','Choose a trigger.'); continue; }
       const event = recurring(row.trigger);
+      if (row.trigger === 'AtStartup') {
+        if (row.runAs !== 'System' && !(allowPendingStartup && row.runAs === '' && row.deleteAfterSuccess === false))
+          fail('runAs','Select SYSTEM for startup or choose another trigger.');
+      } else if (!Object.hasOwn(accounts,row.runAs)) {
+        fail('runAs','Choose Signed-in user or SYSTEM.');
+      }
       if (row.policy !== 'Always' && !(event && row.policy === 'OncePerDevice') &&
-          !(row.trigger === 'AtLogon' && row.policy === 'OncePerUser'))
+          !(row.trigger === 'AtLogon' && row.runAs === 'User' && row.policy === 'OncePerUser'))
         fail('policy','Choose a frequency supported by this trigger.');
+      if (typeof row.deleteAfterSuccess !== 'boolean' || (row.deleteAfterSuccess && !canDelete(row)))
+        fail('deleteAfterSuccess','Automatic deletion is only available for Once or Once per device.');
       if (!Number.isSafeInteger(row.delaySeconds) || row.delaySeconds < 0 || row.delaySeconds > 86400 ||
           (!event && row.delaySeconds !== 0))
         fail('delaySeconds','Use a whole number of seconds from 0 to 86400 for startup or sign-in.');
@@ -106,6 +116,8 @@ const StartupSettings = (() => {
     const params = {Name:row.name};
     if (task) {
       params.Trigger = row.trigger;
+      params.RunAs = row.runAs;
+      if (row.deleteAfterSuccess) params.DeleteAfterSuccess = true;
       if (recurring(row.trigger)) {
         params.Policy = row.policy;
         if (row.delaySeconds) params.DelaySeconds = row.delaySeconds;
@@ -136,20 +148,29 @@ const StartupSettings = (() => {
       return field(key,label,'<input type="'+type+'"'+attrs(key)+' spellcheck="false" autocomplete="off" value="'+
         escape(row[key])+'" placeholder="'+escape(placeholder)+'" '+extra+'>',hint);
     }
-    function select(key,label,items,hint='') {
+    function select(key,label,items,hint='',disabled=[]) {
       return field(key,label,'<select'+attrs(key)+'>'+Object.entries(items).map(([keyValue,text]) =>
-        '<option value="'+keyValue+'"'+(row[key] === keyValue ? ' selected':'')+'>'+text+'</option>').join('')+'</select>',hint);
+        '<option value="'+keyValue+'"'+(row[key] === keyValue ? ' selected':'')+
+        (disabled.includes(keyValue) ? ' disabled':'')+'>'+text+'</option>').join('')+'</select>',hint);
     }
     const header = '<div class="registry-entry-heading"><strong id="'+id+'title">'+title+'</strong>'+
       (count > 1 ? '<button type="button" class="registry-remove" data-start-remove="'+index+'" aria-label="Remove '+
         title.toLowerCase()+'">Remove</button>' : '')+'</div>';
     const name = input('name',task ? 'Task name' : 'Entry name','Contoso Welcome','','text','maxlength="128"');
-    let form = '';
-    if (!task) {
-      form += name;
-    } else {
-      form += fields(name,select('trigger','Trigger',triggers,
-        'Startup runs before sign-in. Sign-in tasks run for the user signing in. Calendar schedules use the device’s local clock.'));
+    let form = name;
+    if (task) {
+      const startup = row.trigger === 'AtStartup', perUser = row.policy === 'OncePerUser';
+      const options = row.runAs === '' ? {'':'Select account',...accounts} : accounts;
+      form += fields(select('trigger','Trigger',triggers,
+        'Choose when the task starts. Calendar schedules use the device’s local clock.'),
+        select('runAs','Run as',options,
+          'Signed-in user runs with the user’s permissions. SYSTEM runs in the background without a user session. Neither option needs a password.',
+          startup ? ['','User'] : perUser ? ['System'] : []));
+      const caption = !row.runAs ? 'Startup runs before sign-in. Select SYSTEM or change the trigger.' :
+        row.runAs === 'System' ? 'SYSTEM has high privileges. Use an app and working directory only administrators can change.' :
+        perUser ? 'Once per user requires the signed-in user. Change Frequency to select SYSTEM.' :
+        !recurring(row.trigger) ? 'A user must be signed in at the scheduled time.' : '';
+      if (caption) form += '<p class="component-caption">'+caption+'</p>';
     }
     form += input('target','Application path','%ProgramFiles%\\Contoso\\Welcome.exe',
       'Enter an installed application on the device. Keep arguments in the separate field. Use a full local path or start with %ProgramFiles%, %ProgramFiles(x86)%, %ProgramData%, %SystemDrive%, %SystemRoot% or %windir%.');
@@ -160,9 +181,9 @@ const StartupSettings = (() => {
       if (recurring(row.trigger)) {
         const choices = {Always:row.trigger === 'AtLogon' ? 'Every sign-in' : 'Every startup',
           OncePerDevice:'Once per device'};
-        if (row.trigger === 'AtLogon') choices.OncePerUser = 'Once per user';
+        if (row.trigger === 'AtLogon' && row.runAs === 'User') choices.OncePerUser = 'Once per user';
         form += fields(select('policy','Frequency',choices,
-          'A one-time policy counts a successful launch. After a failure the next matching event allows another attempt.'),
+          'Once per device or user counts a successful exit (code 0). After a failure the next matching event allows another attempt.'),
           input('delaySeconds','Delay (seconds)','0','Wait up to 86400 seconds after the trigger. Set 0 for no delay.',
             'number','min="0" max="86400" step="1"'));
       } else {
@@ -173,6 +194,13 @@ const StartupSettings = (() => {
             days.map(day => '<label class="inlinecheck"><input type="checkbox" data-start-day="'+day+'" data-start-row="'+index+
               '"'+(row.daysOfWeek.includes(day) ? ' checked':'')+'>'+day+'</label>').join('')+'</div></fieldset>';
         }
+      }
+      if (canDelete(row)) {
+        const label = 'Automatically delete task after success';
+        const hint = 'Remove only the scheduled task when the app exits with code 0. Keep the task on failure. The app and its files stay on the device.';
+        form += '<div class="component-help-field component-check-help"><label class="inlinecheck"><input type="checkbox"'+
+          attrs('deleteAfterSuccess')+(row.deleteAfterSuccess?' checked':'')+'>'+label+'</label>'+
+          (typeof FoundationHelp !== 'undefined' ? FoundationHelp.control(label,id+'deleteAfterSuccess',hint) : '')+'</div>';
       }
     }
     return '<section class="registry-entry" data-start-entry="'+index+'" aria-labelledby="'+id+'title">'+header+form+'</section>';
@@ -189,9 +217,16 @@ const StartupSettings = (() => {
     function detail(s) {
       if (validate(s).length) return 'Review configuration';
       const rows = s[key];
-      if (rows.length > 1) return rows.length+(task ? ' tasks' : ' entries');
+      if (rows.length > 1) {
+        if (!task) return rows.length+' entries';
+        const system = rows.filter(row => row.runAs === 'System').length;
+        const cleanup = rows.filter(row => row.deleteAfterSuccess).length;
+        return rows.length+' tasks · '+system+' SYSTEM · '+(rows.length-system)+' signed-in user'+
+          (cleanup ? ' · '+cleanup+' delete after success' : '');
+      }
       const row = rows[0];
-      return row.name+' · '+(task ? triggers[row.trigger] : 'All users');
+      return row.name+' · '+(task ? triggers[row.trigger]+' · '+accounts[row.runAs]+
+        (row.deleteAfterSuccess ? ' · Delete after success' : '') : 'All users');
     }
     function form(s) {
       const rows = s[key];
@@ -231,17 +266,23 @@ const StartupSettings = (() => {
       });
       for (const control of root.querySelectorAll('[data-start-key]')) {
         const index = Number(control.dataset.startRow), row = rows[index], field = control.dataset.startKey;
-        if (control.tagName === 'SELECT') {
+        if (control.type === 'checkbox') {
+          control.onchange = () => { row[field] = control.checked; edited(); };
+        } else if (control.tagName === 'SELECT') {
           control.onchange = () => {
             row[field] = control.value;
             if (field === 'trigger') {
+              // Never elevate an existing application just because the trigger changed.
+              if (row.trigger === 'AtStartup' && row.runAs !== 'System') row.runAs = '';
+              if (row.trigger !== 'AtStartup' && !row.runAs) row.runAs = 'User';
               if (!recurring(row.trigger)) { row.policy = 'Always'; row.delaySeconds = 0; }
               if (row.trigger !== 'AtLogon' && row.policy === 'OncePerUser') row.policy = 'Always';
               if (recurring(row.trigger)) row.time = '';
               if (row.trigger !== 'Once') row.date = '';
               if (row.trigger !== 'Weekly') row.daysOfWeek = [];
-              redraw(index,field);
-            } else edited();
+            }
+            if (!canDelete(row)) row.deleteAfterSuccess = false;
+            redraw(index,field);
           };
         } else {
           control.oninput = () => {
@@ -252,11 +293,13 @@ const StartupSettings = (() => {
         }
       }
     }
-    return {title,builderId,icon:kind,description,defaults:{[key]:[fresh()]},validate,commands,detail,form,mount};
+    // Older projects can keep an unresolved startup account until edited. Export always uses strict validation.
+    const saved = task ? {validateSaved:s=>inspect(s[key],kind,true).map(p=>p.text)} : {};
+    return {title,builderId,icon:kind,description,defaults:{[key]:[fresh()]},validate,commands,detail,form,mount,...saved};
   }
   return {
     run:define('run','runEntries','Run','Run','Open installed apps for all users at every sign-in.'),
-    tasks:define('tasks','scheduledTasks','Scheduled tasks','ScheduledTasks','Schedule apps at startup, at sign-in or on a calendar schedule.')
+    tasks:define('tasks','scheduledTasks','Scheduled tasks','ScheduledTasks','Schedule apps as SYSTEM or the signed-in user.')
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = StartupSettings;

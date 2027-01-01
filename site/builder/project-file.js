@@ -136,8 +136,8 @@ const DeploymentProject = (() => {
     const title=D.title(id);
     shape(data,componentFields[id],title);
     if(B.definitions[id].native){
-      const issues=B.validate(id,data);
-      requireValue(!issues.length,title+' · '+issues.map(e=>e.message).join(' '));
+      const issues=B.definitions[id].validateSaved?.(data)??B.validate(id,data).map(e=>e.message);
+      requireValue(!issues.length,title+' · '+issues.join(' '));
       return pick(data,B.definitions[id].keys);
     }
     // Validate the pin list independently of the retired policy. Preserve the
@@ -189,6 +189,9 @@ const DeploymentProject = (() => {
       }
       if(type==='wifi'&&C.hasInlineWifiPassword(state)&&!state.wifiPassword){
         return {...item,pending:'Re-enter password'};
+      }
+      if(type==='tasks'&&state.scheduledTasks.some(row=>row.runAs==='')){
+        return {...item,problem:'Choose Run as for each startup task before generating PowerShell.'};
       }
       if(type==='taskbar'&&state.taskbarPinMode==='Enforced'){
         return {...item,problem:'Enforced pins are no longer supported. Initial pins keep your list and allow later changes.',fix:'pins'};
@@ -328,9 +331,18 @@ const DeploymentProject = (() => {
       errors.every(error=>pathKeys.includes(error.field)),'Invalid Foundation settings.');
     requireValue(typeof file.catalogRequired==='boolean'&&Array.isArray(file.components)&&file.components.length<=D.types.length+1);
     const parts={},orders=new Set();
+    let restoredTasks=false;
     for(const c of file.components){
       shape(c,['id','settings'],'a component');
       requireValue(typeof c.id==='string'&&!Object.hasOwn(parts,c.id),'Duplicate or invalid component.');
+      if(c.id==='tasks'&&Array.isArray(c.settings?.scheduledTasks)){
+        for(const row of c.settings.scheduledTasks){
+          if(!object(row)||Object.hasOwn(row,'runAs')||Object.hasOwn(row,'deleteAfterSuccess'))continue;
+          row.runAs=row.trigger==='AtStartup'?'':'User';
+          row.deleteAfterSuccess=false;
+          restoredTasks=true;
+        }
+      }
       parts[c.id]=c.id==='apps'?validateApps(c.settings):validateComponent(c.id,c.settings,orders);
     }
     requireValue(file.catalogRequired||!hasPackages(parts),'A repository selection needs a catalog.');
@@ -338,6 +350,7 @@ const DeploymentProject = (() => {
     const project={base,parts,reconnectCatalog:file.catalogRequired};
     if(recorded)project.packages=readPackages(project,file.packages);
     const notes=[];
+    if(restoredTasks)notes.push('Earlier tasks default to Signed-in user with automatic deletion off. Startup tasks require an explicit account choice.');
     if(migrated)notes.push('Converted the earlier project format to format 2. Save a new copy to keep it.');
     for(const {key,path,label} of C.outputFolders){
       if(file.foundation[key].trim()&&file.foundation[path])notes.push(label+' '+file.foundation[key]+' takes precedence. Opening this project discards the inactive file path '+file.foundation[path]+'.');
