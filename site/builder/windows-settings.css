@@ -1,3 +1,9 @@
+/* OOBE */
+.builder-dialog #component-description:has(+ #component-form .osdw-oobe){display:none}
+.builder-dialog .osdw-oobe .inlinecheck{margin:10px 0 0;align-items:flex-start;gap:9px;flex-wrap:nowrap;line-height:1.5;font-weight:500;cursor:pointer}
+.builder-dialog .osdw-oobe .inlinecheck input{width:16px;height:16px;flex:none;margin:4px 0 0}
+.builder-dialog .osdw-oobe .osdw-caption{margin:4px 0 0 25px}
+
 /* Regional settings. The selected value and the search share one control. */
 .builder-dialog #component-description:has(+ #component-form .osdw-combo){display:none}
 .osdw-intro{font-size:var(--type-label);line-height:1.55;color:var(--soft);margin:0 0 16px}

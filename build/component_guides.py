@@ -76,16 +76,52 @@ PREVIEW_GUIDES = {
         The example serial is only used in the editor."""),
     'oobe': PreviewGuide(
         'Add-OSDStageOOBE',
-        """<p>Select <strong>Turn off Windows Express settings</strong> to request
-        <code>ProtectYourPC</code> value <code>3</code> during the out-of-box experience.
+        """<p>Select <strong>Skip privacy questions during Windows setup</strong> to turn off
+        Windows Express settings as a group. Windows Setup reads
+        <a href="https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-oobe-protectyourpc"><code>ProtectYourPC</code></a>
+        with value <code>3</code> from <code>unattend.xml</code> during the <code>oobeSystem</code> pass.
         Leave the component out to keep the image defaults.</p>
-        <p>This setting does not configure individual privacy policies. Use
-        <a href="oobe-updates.html">OOBE updates</a> for update timing and
-        <a href="regional-settings.html">Regional settings</a> for the keyboard and country.</p>
-        <p>Use this option on devices outside Windows Autopilot and device preparation.</p>""",
+        <p>Microsoft lists input personalization, location, advertising ID, web protection,
+        page preloading, suggested network connections and error reporting. Some items apply
+        to older versions of Windows. Skipping the questions does not tell you which settings
+        are active after setup.</p>
+        <p>Use this option on devices outside Windows Autopilot and device preparation.
+        Configure <a href="oobe-updates.html">OOBE updates</a> and
+        <a href="regional-settings.html">Regional settings</a> separately.</p>
+        <p id="privacy-choices"><strong>Individual privacy choices</strong></p>
+        <p>Windows offers separate policies for many of these choices. The OOBE checkbox
+        does not set those policies or let you hide individual questions. Check which policies
+        apply to the Windows version and edition you deploy.</p>
+        <ul><li><strong>Location.</strong> Control whether apps can use the device location.
+        <a href="https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-system#allowlocation">AllowLocation</a>
+        can force access on or off or leave the choice to the user.</li>
+        <li><strong>Find my device.</strong> Use
+        <a href="https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-experience#allowfindmydevice">AllowFindMyDevice</a>
+        to allow or block registration of the device and its location for remote tracking.</li>
+        <li><strong>Diagnostic data.</strong> Limit the data Windows sends to Microsoft with
+        <a href="https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-system#allowtelemetry">AllowTelemetry</a>.
+        Required data and optional data are distinct levels.</li>
+        <li><strong>Inking and typing.</strong>
+        <a href="https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-textinput#allowlinguisticdatacollection">AllowLinguisticDataCollection</a>
+        controls whether Windows sends input samples to improve recognition and suggestions.</li>
+        <li><strong>Online speech recognition.</strong> Block cloud-based speech recognition
+        or let the user decide with
+        <a href="https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-privacy#allowinputpersonalization">AllowInputPersonalization</a>.</li>
+        <li><strong>Advertising ID.</strong> Prevent apps from using a shared advertising
+        identifier or let the user decide with
+        <a href="https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-privacy#disableadvertisingid">DisableAdvertisingId</a>.</li>
+        <li><strong>Personalized offers.</strong> Windows can use diagnostic and other data
+        to personalize tips, ads and recommendations. Check the
+        <a href="https://support.microsoft.com/en-us/windows/privacy/privacy-settings-for-recommendations-offers-in-windows-11">offers setting</a>
+        for the signed-in user on the target Windows version.</li></ul>
+        <p>To control privacy prompts at first sign-in or after certain upgrades, review
+        <a href="https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-privacy#disableprivacyexperience">DisablePrivacyExperience</a>
+        separately. This component leaves that policy unchanged.</p>""",
         "Add-OSDStageOOBE -DisableExpressSettings",
-        """Record which privacy screens appear on a clean installation. Check the effective
-        privacy choices after sign-in. Account setup and Windows update screens can still appear."""),
+        """Record which privacy questions appear during setup. After sign-in, check the
+        actual values in Settings under Privacy &amp; security. Verify SmartScreen separately
+        in Windows Security under App &amp; browser control. Compare with the same Windows
+        build and policies without the OOBE component."""),
     'shortcuts': PreviewGuide(
         'Add-OSDStageShortcut',
         """<p>Choose <strong>Desktop</strong> or <strong>Start menu</strong>. Both locations
@@ -210,7 +246,7 @@ GROUPS = {
     ],
     'Device settings': [
         Guide('computer-name', 'Computer name', 'Choose a name, build a template from a serial number or prompt in WinPE.', 'computername', ('ComputerName',)),
-        Guide('oobe', 'OOBE', 'Turn off Windows Express settings during initial setup.', 'oobe', ('OOBE',)),
+        Guide('oobe', 'OOBE', 'Skip privacy questions during Windows setup.', 'oobe', ('OOBE',)),
         Guide('regional-settings', 'Regional settings', 'Choose a time zone, country, format, languages and keyboard layouts.', 'regional', ('RegionalSettings',)),
         Guide('run', 'Run', 'Open an installed app at every sign-in.', 'run', ('Run',)),
         Guide('run-once', 'RunOnce', 'Open an installed app once for a profile or the first administrator after restart.', 'runonce', ('RunOnce',)),

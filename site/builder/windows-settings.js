@@ -698,14 +698,23 @@ const computername={
  detail(s){return s.prompt?'Operator prompt in WinPE':s.computerName}
 };
 const oobeDefaults={disableExpressSettings:false};
+const oobeLabel='Skip privacy questions during Windows setup';
 const oobe={
- title:'OOBE',builderId:'OOBE',icon:'oobe',description:'Turn off Windows Express settings during initial setup.',
+ title:'OOBE',builderId:'OOBE',icon:'oobe',description:oobeLabel+'.',
  defaults:oobeDefaults,
- validate(s){return strictShape(s,oobeDefaults)&&s.disableExpressSettings?[]:['Select the Express settings option to add this component.']},
+ validate(s){return strictShape(s,oobeDefaults)&&s.disableExpressSettings?[]:['Select the privacy option to add this component.']},
  commands(s){return command(oobe,s,'OOBE',{DisableExpressSettings:true},['DisableExpressSettings'])},
- detail(s){return s.disableExpressSettings?'Express settings off':''},
- form(s){return check('oobe-disable-express','Turn off Windows Express settings',s.disableExpressSettings,
-   'Set ProtectYourPC to 3 during OOBE. Check individual privacy policies separately. This setting is independent of OOBE updates. '+outside)},
+ detail(s){return s.disableExpressSettings?oobeLabel:''},
+ form(s){
+   const helpText='Setting <code>ProtectYourPC</code> to <code>3</code> in <code>unattend.xml</code> turns off Express settings as a group during <code>oobeSystem</code>. '+
+     'Microsoft lists input personalization, location, advertising ID, browser features, suggested networks and error reports. '+
+     'Screens and defaults vary by Windows version. OOBE updates are separate. '+outside+
+     '<br><a href="../components/oobe.html#privacy-choices" target="_blank" rel="noopener noreferrer">Explore individual privacy choices</a>';
+   return '<div class="component-help-field osdw-oobe" role="group" aria-labelledby="oobe-privacy-title">'+
+     '<div class="component-list-label"><span id="oobe-privacy-title">Privacy settings</span>'+FoundationHelp.control('Privacy settings','oobe-privacy',helpText)+'</div>'+
+     '<label class="inlinecheck"><input type="checkbox" id="oobe-disable-express" aria-describedby="oobe-privacy-hint"'+(s.disableExpressSettings?' checked':'')+'><span>'+oobeLabel+'</span></label>'+
+     '<div id="oobe-privacy-hint" class="osdw-caption">Turns off Windows Express settings during OOBE. Individual privacy policies can still be managed separately.</div></div>';
+ },
  mount(root,s,render,updateOutput){
    root.querySelector('#oobe-disable-express').onchange=e=>{s.disableExpressSettings=e.target.checked;updateOutput()}
  }

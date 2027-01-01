@@ -405,7 +405,7 @@ const Workspace = (() => {
     for(const [route,d] of definitions.filter(([,d])=>d.native)){
       items.push({id:d.builderId,packageId:d.builderId,name:d.title,source:'Built-in',type:configurationType(route),
         route,arch:['x64','arm64'],vendor:'OSDStage',icon:BuilderComponents.iconUrl(route),command:d.command,
-        keywords:({oobe:'privacy ProtectYourPC',regional:'country language locale time zone keyboard',computername:'hostname device name random serial',shortcuts:'URL link favicon',tasks:'logon startup schedule',defender:'definitions antivirus security intelligence'})[route],
+        keywords:({oobe:'privacy settings Windows Express settings ProtectYourPC',regional:'country language locale time zone keyboard',computername:'hostname device name random serial',shortcuts:'URL link favicon',tasks:'logon startup schedule',defender:'definitions antivirus security intelligence'})[route],
         docs:BuilderComponents.documentationUrl(route),description:d.description,app:false});
     }
     return items;

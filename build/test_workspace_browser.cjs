@@ -216,7 +216,19 @@ async function checkNativeWindowsSettings(browser,homeUrl){
     assert.deepEqual(await save('computername'),{Prompt:true});
     await open('OOBE');
     assert(await commit.isDisabled());
-    await field('oobe-disable-express').check();
+    const skipPrivacy=editor.getByRole('checkbox',{name:'Skip privacy questions during Windows setup',exact:true});
+    assert.equal(await skipPrivacy.isChecked(),false);
+    assert(await editor.getByText('Turns off Windows Express settings during OOBE. Individual privacy policies can still be managed separately.',{exact:true}).isVisible());
+    const privacyHelp=editor.getByRole('button',{name:'Help: Privacy settings',exact:true});
+    const privacyPanel=field(await privacyHelp.getAttribute('aria-controls'));
+    assert(await privacyPanel.isHidden());
+    await privacyHelp.click();
+    await privacyPanel.waitFor();
+    assert.match(await privacyPanel.innerText(),/ProtectYourPC[\s\S]*\b3\b/);
+    assert.equal(await privacyPanel.getByRole('link').getAttribute('href'),'../components/oobe.html#privacy-choices');
+    await p.keyboard.press('Escape');
+    await privacyPanel.waitFor({state:'hidden'});
+    await skipPrivacy.check();
     assert.deepEqual(await save('oobe'),{DisableExpressSettings:true});
 
     await open('Shortcuts');
