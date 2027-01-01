@@ -187,6 +187,10 @@ GROUPS = {
         Guide('visual-studio-code', 'Visual Studio Code', 'Stage the editor and check the installation on a test device.', 'vscode', ('VisualStudioCode',)),
         Guide('zoom-workplace', 'Zoom Workplace', 'Choose a Zoom installer and prepare the download cache.', 'zoom', ('ZoomWorkplace',)),
     ],
+    'Windows Updates': [
+        Guide('windows-update', 'Windows Update', 'Scan for updates or install them during SetupComplete. Choose which drivers to include.', 'windowsupdate', ('WindowsUpdate',)),
+        Guide('defender-update', 'Microsoft Defender Update', 'Check Microsoft Defender security intelligence or refresh it through Windows Update.', 'defender', ('DefenderUpdate',)),
+    ],
     'Device settings': [
         Guide('computer-name', 'Computer name', 'Choose a name, build a template from a serial number or prompt in WinPE.', 'computername', ('ComputerName',)),
         Guide('oobe', 'OOBE', 'Turn off Windows Express settings during initial setup.', 'oobe', ('OOBE',)),
@@ -205,11 +209,9 @@ GROUPS = {
         Guide('services', 'Windows services', 'Set the startup type and state of an existing service.', 'services', ('Services',)),
     ],
     'Windows servicing': [
-        Guide('defender-update', 'Microsoft Defender Update', 'Check Microsoft Defender security intelligence or refresh it through Windows Update.', 'defender', ('DefenderUpdate',)),
         Guide('windows-capabilities', 'Windows capabilities', 'Add or remove Features on Demand and check the source requirements.', 'capabilities', ('WindowsCapabilities',)),
         Guide('windows-inbox-cleanup', 'Windows Inbox App Cleanup', 'Inspect or remove the inbox apps selected for cleanup.', 'inboxcleanup', ('WindowsInboxCleanup',)),
         Guide('windows-features', 'Windows optional features', 'Enable or disable optional features by name.', 'windowsfeatures', ('WindowsFeatures',)),
-        Guide('windows-update', 'Windows Update', 'Scan for updates or install them during SetupComplete. Choose which drivers to include.', 'windowsupdate', ('WindowsUpdate',)),
     ],
     'Repository packages': [
         Guide('certificate-staging', 'Certificates', 'Stage public root or intermediate CA certificates for the local machine.', 'certificates', ('Certificate',)),

@@ -17,6 +17,7 @@ const previewGuides = new Map([
 ]);
 const cardCount = 34 + presets.size + previewGuides.size;
 const guideCount = 27 + presets.size + previewGuides.size;
+const updateKeys = ['Built-in:DefenderUpdate','Built-in:WindowsUpdate'];
 const presetKeys = [...presets.keys()].map(id => 'Built-in:' + id).sort();
 const repositoryKeys = new Map([
   ['certificates','Certificate'], ['fonts','Font'], ['drivers','Driver'],
@@ -198,6 +199,8 @@ test('Catalog searches names, commands and tasks, including shared guides and pr
     if (term === 'Start taskbar') assert.deepEqual(matches.sort(), ['Built-in:StartMenu', 'Built-in:Taskbar']);
     else assert.deepEqual(matches, ['Built-in:' + target], term);
   }
+  await search.fill('Windows Updates');
+  assert.deepEqual((await cardKeys(page)).sort(), updateKeys);
   await search.fill('definitely-missing');
   assert.equal(await page.locator(cards).count(), 0);
   await page.locator('#workspace-clear-filters').click();
@@ -227,6 +230,17 @@ test('Mobile catalog replaces the old directory and restores the presets categor
   await page.waitForURL(base + 'guides.html');
   await page.goto(browse);
   const picker = page.locator('#browse-category');
+  await picker.selectOption({label:'Windows Updates'});
+  assert.equal(page.url(),browse + '/updates');
+  assert.deepEqual((await cardKeys(page)).sort(),updateKeys);
+  await page.reload();
+  await page.locator(cards).first().waitFor();
+  assert.equal(await picker.inputValue(),'updates');
+  assert.deepEqual((await cardKeys(page)).sort(),updateKeys);
+  await picker.selectOption('settings');
+  const settings = await cardKeys(page);
+  assert.equal(settings.length,22);
+  for (const key of updateKeys) assert(!settings.includes(key));
   await picker.selectOption('presets');
   assert.deepEqual((await cardKeys(page)).sort(), presetKeys);
   const [tab] = await Promise.all([

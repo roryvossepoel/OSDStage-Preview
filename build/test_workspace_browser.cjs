@@ -17,6 +17,12 @@ const windowsCommands={
   DefenderUpdate:'DefenderUpdate',RegionalSettings:'RegionalSettings',ComputerName:'ComputerName',OOBE:'OOBE',
   Shortcuts:'Shortcut',Run:'Run',RunOnce:'RunOnce',ScheduledTasks:'ScheduledTask'
 };
+async function checkUpdateCards(page){
+  const cards=page.locator('#workspace-items .workspace-card');
+  assert.deepEqual((await cards.evaluateAll(nodes=>nodes.map(node=>node.dataset.componentKey))).sort(),
+    ['Built-in:DefenderUpdate','Built-in:WindowsUpdate']);
+  assert.deepEqual((await cards.locator('h3').allTextContents()).sort(),['Microsoft Defender Update','Windows Update']);
+}
 // Use a separate deployment so unrelated catalog and removal tests keep their own selections.
 async function checkNativeWindowsSettings(browser,homeUrl){
   const p=await browser.newPage({viewport:{width:1366,height:900}});
@@ -50,11 +56,10 @@ async function checkNativeWindowsSettings(browser,homeUrl){
     await card('DefenderUpdate').waitFor();
     assert.equal(await p.locator('#workspace-items .workspace-card').count(),1);
     await search.fill('');
-    await p.locator('[data-workspace-category="settings"]').click();
-    for(const id of Object.keys(windowsCommands)){
-      assert.equal(await card(id).count(),1,id+' is a Windows setting');
-      assert(await card(id).locator('[data-action="add"]').isEnabled(),id+' is available without a repository');
-    }
+    await p.locator('[data-workspace-category="updates"]').click();
+    await checkUpdateCards(p);
+    await search.fill('Microsoft Defender Update');
+    assert.equal(await p.locator('#workspace-items .workspace-card').count(),1);
     await open('DefenderUpdate');
     assert.equal(await field('defender-action').inputValue(),'Update');
     await editor.locator('.defender-options summary').click();
@@ -76,6 +81,12 @@ async function checkNativeWindowsSettings(browser,homeUrl){
     assert.equal(await timeout.count(),0);
     assert.deepEqual(await save('defender'),{CheckOnly:true,MaxAgeHours:24,FailOnError:true});
 
+    await search.fill('');
+    await p.locator('[data-workspace-category="settings"]').click();
+    for(const id of Object.keys(windowsCommands).filter(id=>id!=='DefenderUpdate')){
+      assert.equal(await card(id).count(),1,id+' is a Windows setting');
+      assert(await card(id).locator('[data-action="add"]').isEnabled(),id+' is available without a repository');
+    }
     await open('RegionalSettings');
     assert(await commit.isDisabled());
     await field('regional-TimeZone').selectOption('Tokyo Standard Time');
@@ -769,6 +780,12 @@ async function checkNativeWindowsSettings(browser,homeUrl){
     await browseOfficeCard.locator('[data-positioned="true"]:popover-open').waitFor();
     await checkComponentDetails(browseOfficeCard,true);
     await entry.keyboard.press('Escape');
+    await entry.locator('#browse-category').selectOption({label:'Windows Updates'});
+    await checkUpdateCards(entry);
+    await entry.locator('#workspace-search').fill('Windows Update');
+    assert.equal(await entry.locator('#workspace-items .workspace-card').count(),1,'Catalog prioritizes an exact title');
+    assert.equal(await entry.locator('#workspace-items [data-component-key="Built-in:WindowsUpdate"]').count(),1);
+    await entry.locator('#workspace-search').fill('');
     await entry.locator('#browse-category').selectOption('drivers');
     await entry.locator('#workspace-search').fill('Drivers');
     assert.equal(await entry.locator('#workspace-catalog-title').textContent(),'Drivers');
@@ -1921,7 +1938,7 @@ async function checkNativeWindowsSettings(browser,homeUrl){
     const sourceFilter=page.locator('#workspace-source-filter');
     const chooseCategory=key=>page.locator('[data-workspace-category="'+key+'"]').click();
     assert.equal(await sourceFilter.isVisible(),false);
-    assert.deepEqual(await page.locator('[data-workspace-category] > span:first-of-type').allTextContents(),['All','Apps','Windows settings','Windows presets','Drivers','Fonts','Certificates','Scripts']);
+    assert.deepEqual(await page.locator('[data-workspace-category] > span:first-of-type').allTextContents(),['All','Apps','Windows Updates','Windows settings','Windows presets','Drivers','Fonts','Certificates','Scripts']);
     for(const type of ['drivers','fonts','certificates','scripts']){
       await chooseCategory(type);
       assert.equal(await cards.count(),1);
@@ -1931,7 +1948,17 @@ async function checkNativeWindowsSettings(browser,homeUrl){
     await chooseCategory('apps');
     assert.equal(await items.locator('[data-component-key="Built-in:Microsoft365Apps"]').count(),1);
     assert.equal(await items.locator('[data-component-key="Built-in:RegistrySettings"]').count(),0);
+    await chooseCategory('updates');
+    await checkUpdateCards(page);
+    assert.equal(await cards.locator('[data-action="add"]:enabled').count(),2);
+    await chooseCategory('presets');
+    assert.equal(await cards.count(),7);
+    assert.equal(await items.locator('[data-component-key="Built-in:AllowOOBEUpdates"]').count(),1);
     await chooseCategory('settings');
+    assert.equal(await cards.count(),22);
+    for(const id of ['WindowsUpdate','DefenderUpdate','AllowOOBEUpdates']){
+      assert.equal(await items.locator('[data-component-key="Built-in:'+id+'"]').count(),0);
+    }
     assert.equal(await items.locator('[data-component-key="Built-in:RegistrySettings"]').count(),1);
     assert.equal(await items.locator('[data-component-key="Built-in:Microsoft365Apps"]').count(),0);
     await chooseCategory('all');
@@ -1952,7 +1979,7 @@ async function checkNativeWindowsSettings(browser,homeUrl){
       const b=el.getBoundingClientRect(),s=getComputedStyle(el),action=el.querySelector('[data-component]').getBoundingClientRect(),info=el.querySelector('.field-help-toggle').getBoundingClientRect();
       return {x:b.x,y:b.y,width:b.width,height:b.height,background:s.backgroundColor,border:s.borderColor,actionX:action.x-b.x,actionY:action.y-b.y,actionWidth:action.width,actionHeight:action.height,infoRight:b.right-info.right,infoTop:info.top-b.top,infoWidth:info.width};
     }));
-    assert.deepEqual(await page.locator('[data-workspace-category] .category-count').allTextContents(),['49','14','24','7','1','1','1','1']);
+    assert.deepEqual(await page.locator('[data-workspace-category] .category-count').allTextContents(),['49','14','2','22','7','1','1','1','1']);
     // Measure the usable area next to the cart. Keep the two columns of tiles.
     for(const width of [1536,1280,1366]){
       await page.setViewportSize({width,height:900});
@@ -2003,6 +2030,11 @@ async function checkNativeWindowsSettings(browser,homeUrl){
     assert(await page.locator('#browse-category').isVisible());
     assert.ok(await componentsIntro.isVisible());
     assert(!await page.locator('.workspace-categories').isVisible());
+    assert.deepEqual(await page.locator('#browse-category option').evaluateAll(nodes=>nodes.map(n=>n.value)),
+      ['all','apps','updates','settings','presets','drivers','fonts','certificates','scripts']);
+    await page.locator('#browse-category').selectOption('updates');
+    await checkUpdateCards(page);
+    assert.equal(await page.locator('[data-workspace-category="updates"]').getAttribute('aria-pressed'),'true');
     await page.locator('#browse-category').selectOption('drivers');
     assert.equal(await cards.count(),1);
     await cards.locator('.field-help-toggle').click();
@@ -2558,10 +2590,10 @@ async function checkNativeWindowsSettings(browser,homeUrl){
     // The remaining Windows settings use the same modal, help and footer controls.
     await page.locator('#workspace-search').fill('');
     const settingsEditor=page.locator('#inline-editor[open]');
-    const openSettings=async(id,title,doc)=>{
+    const openSettings=async(id,title,doc,category='settings')=>{
       // Reset the category and search explicitly so the card cannot be hidden
       // by the previous component's search or a catalog redraw.
-      await page.locator('[data-workspace-category="settings"]').click();
+      await chooseCategory(category);
       await page.locator('#workspace-search').fill(title);
       const target=items.locator('article[data-component-key="Built-in:'+id+'"]');
       await target.waitFor({state:'visible'});
@@ -2740,7 +2772,7 @@ async function checkNativeWindowsSettings(browser,homeUrl){
     await settingsEditor.locator('[data-cancel]').click();
     await settingsEditor.waitFor({state:'detached'});
     await checkNativeWindowsSettings(browser,homeUrl);
-    await openSettings('WindowsUpdate','Windows Update','windows-update.md');
+    await openSettings('WindowsUpdate','Windows Update','windows-update.md','updates');
     assert.equal(await page.locator('#defender-lab,[data-defender-lab],#defender-lab-entry').count(),0);
     await field('updateTimeout').fill('4');
     assert.equal(await field('commit').isDisabled(),true);

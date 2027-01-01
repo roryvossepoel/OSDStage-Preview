@@ -38,7 +38,7 @@ async function addComponents(page) {
   const editor = page.locator('#inline-editor[open]');
   for (const [category,key,term,option] of [
     ['presets','AutoAcceptSsoPermission','SSO','input[name="preset-value"][value="1"]'],
-    ['settings','WindowsUpdate','Windows Update','[data-field="drivers"]'],
+    ['updates','WindowsUpdate','Windows Update','[data-field="drivers"]'],
   ]) {
     await page.locator('[data-workspace-category="'+category+'"]').click();
     await search.fill(term);
@@ -47,6 +47,11 @@ async function addComponents(page) {
     await editor.locator('#commit').click();
     await editor.waitFor({state:'detached'});
   }
+  await search.fill('Microsoft Defender Update');
+  await page.locator('article[data-component-key="Built-in:DefenderUpdate"] [data-action="add"]').click();
+  await editor.locator('#defender-action').selectOption('CheckOnly');
+  await editor.locator('#commit').click();
+  await editor.waitFor({state:'detached'});
 }
 
 async function review(page) {
@@ -75,6 +80,7 @@ test('Deployment Builder downloads editable choices and restores the same script
   assert.match(code,/Add-OSDStage7Zip/);
   assert.match(code,/AutoAcceptSsoPermission/);
   assert.match(code,/Add-OSDStageWindowsUpdate -IncludeDrivers/);
+  assert.match(code,/Add-OSDStageDefenderUpdate -CheckOnly/);
 
   await page.locator('#save-project').click();
   assert.match(await page.locator('#project-dialog').innerText(),/5 MiB/);
@@ -89,7 +95,7 @@ test('Deployment Builder downloads editable choices and restores the same script
   assert.equal(data.schemaVersion,2);
   assert.equal(data.name,'Lab deployment');
   assert.equal(data.foundation.final,'Reboot');
-  assert.deepEqual(data.components.map(c=>c.id).sort(),['apps','updates','windows-sso']);
+  assert.deepEqual(data.components.map(c=>c.id).sort(),['apps','defender','updates','windows-sso']);
   assert.doesNotMatch(bytes.toString('utf8'),/Add-OSDStage|Install-Module/);
 
   await page.reload();

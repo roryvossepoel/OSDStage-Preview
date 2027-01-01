@@ -35,7 +35,9 @@ const Workspace = (() => {
   let catalogCategory='all', catalogSource='all', catalogArchitecture='', limit=pageSize, displayed=[];
   let linkedComponent='', exactLink=false;
   const normalizeSearch=value=>value.toLowerCase().replace(/[^a-z0-9+]/g,'');
-  const categoryTypes={apps:'App',settings:'Configuration',drivers:'Driver',fonts:'Font',certificates:'Certificate',scripts:'Script'};
+  const linkedCategories=new Set(['presets','updates']);
+  const configurationType=route=>route==='updates'||route==='defender'?'Update':'Configuration';
+  const categoryTypes={apps:'App',updates:'Update',settings:'Configuration',drivers:'Driver',fonts:'Font',certificates:'Certificate',scripts:'Script'};
   let scanState={catalog:'pending',manifests:'pending',connection:'pending'};
   const descriptions={
     "Microsoft365Apps": "Microsoft 365 productivity apps",
@@ -388,7 +390,7 @@ const Workspace = (() => {
         return {id:d.builderId||d.catalogId,packageId:m.Id,name:d.title,source:'Built-in',type:'Configuration',arch:m.Architectures||[],vendor:m.Vendor||'OSDStage',icon:'../metadata/icons/'+d.icon+'.svg',command:cmd,docs:BuilderComponents.documentationUrl(key),description:d.description,route:key,app:false};
       });
       const icon=m.IconUrl?('../metadata/icons/'+m.IconUrl.split('/').pop()):app?.IconData||(route?'../metadata/icons/'+route[1].icon+'.svg':'');
-      return [{id:m.Id,packageId:m.CatalogId||m.Id,name:m.Id==='WindowsUpdate'?'Windows Update':(m.DisplayName||m.Id),source:'Built-in',type:app?'App':'Configuration',arch:m.Architectures||[],vendor:m.Vendor||'OSDStage',icon,command:m.RuntimeType?m.AddCommand+' -RuntimeType '+m.RuntimeType:m.AddCommand||'',docs:route?BuilderComponents.documentationUrl(route[0]):BuilderCore.appDocumentationUrl(m.Id),description:descriptions[m.Id]||route?.[1].description||'Windows configuration',route:route?.[0],app:!!app,acquisition:m.Acquisition,cachePath:m.CachePath,syncPhase:m.SyncPhase,syncCommand:m.SyncCommand}];
+      return [{id:m.Id,packageId:m.CatalogId||m.Id,name:m.Id==='WindowsUpdate'?'Windows Update':(m.DisplayName||m.Id),source:'Built-in',type:app?'App':configurationType(route?.[0]),arch:m.Architectures||[],vendor:m.Vendor||'OSDStage',icon,command:m.RuntimeType?m.AddCommand+' -RuntimeType '+m.RuntimeType:m.AddCommand||'',docs:route?BuilderComponents.documentationUrl(route[0]):BuilderCore.appDocumentationUrl(m.Id),description:descriptions[m.Id]||route?.[1].description||'Windows configuration',route:route?.[0],app:!!app,acquisition:m.Acquisition,cachePath:m.CachePath,syncPhase:m.SyncPhase,syncCommand:m.SyncCommand}];
     });
     // Presets use the registry package and its supported architectures.
     const registry=items.findIndex(i=>i.route==='registry');
@@ -401,7 +403,7 @@ const Workspace = (() => {
     }));
     items.splice(registry<0?items.length:registry,0,...settings);
     for(const [route,d] of definitions.filter(([,d])=>d.native)){
-      items.push({id:d.builderId,packageId:d.builderId,name:d.title,source:'Built-in',type:'Configuration',
+      items.push({id:d.builderId,packageId:d.builderId,name:d.title,source:'Built-in',type:configurationType(route),
         route,arch:['x64','arm64'],vendor:'OSDStage',icon:BuilderComponents.iconUrl(route),command:d.command,
         keywords:({oobe:'privacy ProtectYourPC',regional:'country language locale time zone keyboard',computername:'hostname device name random serial',shortcuts:'URL link favicon',tasks:'logon startup schedule',defender:'definitions antivirus security intelligence'})[route],
         docs:BuilderComponents.documentationUrl(route),description:d.description,app:false});
@@ -527,14 +529,14 @@ const Workspace = (() => {
   // A command may represent a whole package. A guide targets one exact card.
   // Both paths retain the normal Builder steps and never select an item.
   function browseComponent(key,exact=false){
-    if(!key&&!linkedComponent&&catalogCategory!=='presets')return;
+    if(!key&&!linkedComponent&&!linkedCategories.has(catalogCategory))return;
     const builtin=builtInItems().filter(item=>item.id===key||(!exact&&!item.preset&&item.packageId===key));
     linkedComponent=(builtin.length||Object.hasOwn(repoTypes,key))?key:'';
     exactLink=exact&&!!linkedComponent;
     $('workspace-search').value=builtin.length===1?builtin[0].name:linkedComponent;
     catalogSource='all';
     catalogArchitecture='';
-    selectCategory(!exact&&key==='presets'?'presets':'all',false);
+    selectCategory(linkedCategories.has(key)?key:'all',false);
   }
   function clearComponentLink(){
     if(!linkedComponent)return;
@@ -595,6 +597,7 @@ const Workspace = (() => {
       const editorTitle=item.source==='Built-in'&&item.route?BuilderComponents.definitions[item.route]?.title:'';
       const repositoryCategory=item.source==='Repository'?repoTypes[item.type]:'';
       if(!q)return true;
+      if(query==='windowsupdates')return item.type==='Update';
       const fields=[item.id,item.packageId,item.name,editorTitle,item.vendor,item.type,item.command,item.description,item.keywords,repositoryCategory,...item.arch];
       if(browsing)fields.push(guideIndex[guideKey(item)]?.terms,item.syncCommand);
       const text=fields.join(' ').toLowerCase();
@@ -682,8 +685,8 @@ const Workspace = (() => {
       clearComponentLink();
       $('workspace-search').value='';
     }
-    if(redraw&&page==='browse'&&(key==='presets'||catalogCategory==='presets')){
-      history.replaceState(null,'',link(key==='presets'?'browse/presets':'browse'));
+    if(redraw&&page==='browse'&&(linkedCategories.has(key)||linkedCategories.has(catalogCategory))){
+      history.replaceState(null,'',link(linkedCategories.has(key)?'browse/'+key:'browse'));
     }
     $('browse-category').value=catalogCategory=key;
     limit=pageSize;
